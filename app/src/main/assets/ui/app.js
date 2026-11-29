@@ -105,8 +105,39 @@
   $('#cProxyTest').onclick = async e => { $('#cProxy').onchange(); e.target.disabled = true; e.target.textContent = 'Đang kiểm…'; const r = await eng.testProxies(); e.target.disabled = false; e.target.textContent = 'Kiểm tra proxy';
     $('#cProxyRes').innerHTML = r.map(x => `<div>${x.k}. ${E(x.label)}: ${x.ok ? `<span class="ok">IP ${E(x.ip)}</span>` : `<span class="bad">${E(x.why)}</span>`}</div>`).join('') || 'danh sách trống'; };
   $('#cAwake').onchange = e => { localStorage.setItem('vll.awake', e.target.checked ? '1' : ''); if (eng.state().run.on) call('keepScreen', e.target.checked); };
+  // ---- phát triển nhân vật ----
+  const HE = [['kim', 'Kim'], ['moc', 'Mộc'], ['thuy', 'Thủy'], ['hoa', 'Hỏa'], ['tho', 'Thổ']];
+  const GIOI = { 'Thiếu Lâm': 'nam', 'Nga My': 'nu', 'Thúy Yên': 'nu' };
+  const editing = id => { const a = document.activeElement; return a && a.closest && a.closest('#' + id); };
+  function renderPt(S) {
+    const c = S.cfg, F = eng.FAC;
+    $('#cPhaiOn').checked = !!c.phaiOn; $('#cTnOn').checked = !!c.tnOn; $('#cKnOn').checked = !!c.knOn;
+    $('#tPhai').innerHTML = '<tr><th>Hệ</th><th colspan="2">Phái khi lên cấp 10</th></tr>' + HE.map(([h, n]) => `<tr${h === c.he ? ' style="font-weight:600"' : ''}><td>${n}${h === c.he ? ' ★' : ''}</td>${F[h].map(f => `<td><label><input type="radio" name="ph_${h}" value="${E(f)}" ${(c.phai || {})[h] === f ? 'checked' : ''}> ${E(f)}${GIOI[f] ? ` <span class="mu">(${GIOI[f] === 'nam' ? 'Nam' : 'Nữ'})</span>` : ''}</label></td>`).join('')}</tr>`).join('');
+    const sel = (c.phai || {})[c.he], g = GIOI[sel];
+    $('#phaiNote').innerHTML = (g && g !== c.sex ? `<span class="bad">⚠ ${E(sel)} chỉ nhận ${g === 'nam' ? 'Nam' : 'Nữ'} — nhân vật tạo mới đang chọn ${c.sex === 'nam' ? 'Nam' : 'Nữ'}.</span> ` : '') + '★ = hệ dùng khi tạo nhân vật mới. Acc đã có nhân vật: app chọn phái đã đặt cho hệ của nhân vật đó (theo danh sách game hiện).';
+    for (const r of $$('#tPhai input[type=radio]')) r.onchange = () => { const ph = { ...(eng.state().cfg.phai || {}) }; ph[r.name.slice(3)] = r.value; eng.setCfg({ phai: ph }); render(true); };
+    if (!editing('tTn')) { $('#tTn').innerHTML = '<tr><th>Từ cấp</th><th>Đến</th><th>Sức</th><th>Thân</th><th>Sinh</th><th>Nội</th><th></th></tr>' + (c.tnRows || []).map((r, k) => `<tr data-k="${k}">${['tu', 'den', 'suc', 'than', 'sinh', 'noi'].map(f => `<td><input type="number" min="0" max="999" data-f="${f}" value="${r[f] | 0}"></td>`).join('')}<td><button data-del="${k}">✕</button></td></tr>`).join('');
+      for (const b of $$('#tTn [data-del]')) b.onclick = () => { const rows = (eng.state().cfg.tnRows || []).filter((_, k) => k !== +b.dataset.del); eng.setCfg({ tnRows: rows }); render(true); }; }
+    if (!editing('tKn')) { const L = c.knList || []; $('#tKn').innerHTML = L.length ? '<tr><th>#</th><th>Tên kỹ năng</th><th>Tối đa cấp</th><th></th></tr>' + L.map((x, k) => `<tr data-k="${k}"><td>${k + 1}</td><td><input class="t" data-f="ten" value="${E(x.ten)}"></td><td><input type="number" min="0" max="99" data-f="max" value="${x.max | 0}"></td><td><button data-up="${k}">↑</button> <button data-del="${k}">✕</button></td></tr>`).join('') : '<tr><td class="mu">Chưa có kỹ năng nào.</td></tr>';
+      for (const b of $$('#tKn [data-del]')) b.onclick = () => { eng.setCfg({ knList: (eng.state().cfg.knList || []).filter((_, k) => k !== +b.dataset.del) }); render(true); };
+      for (const b of $$('#tKn [data-up]')) b.onclick = () => { const L2 = [...(eng.state().cfg.knList || [])], k = +b.dataset.up; if (k > 0) { [L2[k - 1], L2[k]] = [L2[k], L2[k - 1]]; eng.setCfg({ knList: L2 }); render(true); } }; }
+    const sl = S.slots.map((x, i) => x && x.phase === 'ingame' ? `<option value="${i}">ô ${i + 1}: ${E(x.user)}</option>` : '').join('');
+    if (!editing('knSlot')) $('#knSlot').innerHTML = sl || '<option value="">(chưa có ô nào trong game)</option>';
+  }
+  const readTable = (id, fields) => $$(`#${id} tr[data-k]`).map(tr => { const o = {}; for (const f of fields) { const el = tr.querySelector(`[data-f="${f}"]`); o[f] = f === 'ten' ? el.value.trim() : Math.max(0, +el.value | 0); } return o; });
+  $('#tTn').onchange = () => { eng.setCfg({ tnRows: readTable('tTn', ['tu', 'den', 'suc', 'than', 'sinh', 'noi']) }); };
+  $('#tKn').onchange = () => { eng.setCfg({ knList: readTable('tKn', ['ten', 'max']).filter(x => x.ten) }); };
+  $('#tnAdd').onclick = () => { const rows = [...(eng.state().cfg.tnRows || [])], last = rows[rows.length - 1]; rows.push(last ? { ...last, tu: (last.den | 0) + 1, den: (last.den | 0) + 50 } : { tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }); eng.setCfg({ tnRows: rows }); render(true); };
+  for (const b of $$('#tnPre button')) b.onclick = () => { const [suc, than, sinh, noi] = b.dataset.p.split(',').map(Number); const rows = (eng.state().cfg.tnRows || []).length ? eng.state().cfg.tnRows.map(r => ({ ...r, suc, than, sinh, noi })) : [{ tu: 1, den: 200, suc, than, sinh, noi }]; eng.setCfg({ tnRows: rows, tnOn: true }); render(true); };
+  $('#knAdd').onclick = () => { eng.setCfg({ knList: [...(eng.state().cfg.knList || []), { ten: '', max: 20 }] }); render(true); setTimeout(() => { const ins = $$('#tKn input.t'); if (ins.length) ins[ins.length - 1].focus(); }, 50); };
+  $('#knQuet').onclick = async e => { const i = $('#knSlot').value; if (i === '') return toast('Chưa có ô nào trong game — bấm ▶ Chạy trước'); e.target.disabled = true; $('#knMsg').textContent = 'đang quét…';
+    const r = await eng.quetKn(+i); e.target.disabled = false;
+    if (!r.ok) { $('#knMsg').innerHTML = `<span class="bad">${E(r.why)}</span>`; return; }
+    const old = eng.state().cfg.knList || [], have = new Set(old.map(x => x.ten)); const add = r.list.filter(x => !have.has(x.ten)).map(x => ({ ten: x.ten, max: 20 }));
+    eng.setCfg({ knList: [...old, ...add] }); $('#knMsg').textContent = `quét được ${r.list.length} kỹ năng (thêm ${add.length})${r.free != null ? ` · còn ${r.free} điểm` : ''} — sắp xếp lại thứ tự bằng ↑`; render(true); };
+  bind('#cPhaiOn', 'phaiOn'); bind('#cTnOn', 'tnOn'); bind('#cKnOn', 'knOn');
   function renderCfg(S) {
-    const c = S.cfg;
+    const c = S.cfg; renderPt(S);
     chips($('#cNhom'), [3, 4, 5, 6, 7, 8], c.nhom, v => eng.setCfg({ nhom: v }));
     $('#cIp').checked = !!c.ip; $('#cIpHet').value = c.ipHet || 'dung';
     if (document.activeElement !== $('#cProxy') && !proxyDirty) { $('#cProxy').value = c.proxyEnc ? (call('dec', c.proxyEnc) || '') : ''; }

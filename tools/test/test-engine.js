@@ -29,6 +29,7 @@ function fakeHost(behave) {
     send: (i, ch, args) => { const c = H.live[i]; if (!c) return; H.sent.push([c.user, ch, args]); const b = behave(c.user) || {};
       if (ch === 'lab:sched:cmd') { const [rid, cmd] = args; reply(i, ['lab:sched:reply', rid, cmd === 'daily' ? { ok: true, got: ['điểm danh'], knbDone: true } : { ok: true }]); }
       if (ch === 'vll:cmd' && args[1] === 'doiKnb') { H.knb = H.knb || []; H.knb.push([c.user, args[2]]); const fresh = !args[2].theAt; reply(i, ['vll:reply', args[0], { ok: true, bought: 1000, total: 1000, theBought: fresh, knbLoai: 'KNB thường', the: { ok: true, how: fresh ? 'đã mua' : 'mua chưa tới 23 giờ trước' } }]); }
+      if (ch === 'vll:cmd' && args[1] === 'phatTrien') { H.pt = H.pt || []; H.pt.push([c.user, args[2]]); reply(i, ['vll:reply', args[0], { ok: true, lines: ['phái: đã vào Thiên Nhẫn', 'tiềm năng: cộng 5'], lvl: 12, fac: 'Thiên Nhẫn Giáo' }]); }
       if (ch === 'ui:cmd' && args[0] === 'delegate') reply(i, b.delegFail ? ['game:action-result', 'delegate', false, 'chưa lưu xong'] : ['game:delegated']);
       if (ch === 'ui:cmd' && args[0] === 'logout!') reply(i, ['game:action-result', 'logout', true, '']); }
   });
@@ -37,7 +38,8 @@ function fakeHost(behave) {
 (async () => {
   const st = mem(); const beh = {};
   const H = fakeHost(u => beh[u]);
-  const E = createEngine({ host: H, store: st, now: () => clock, sleep: eSleep, setTimeout: fSet, clearTimeout: fClr, times: { tick: 60000 } }); H.eng = E;
+  const TIMES = { tick: 60000 };
+  const E = createEngine({ host: H, store: st, now: () => clock, sleep: eSleep, setTimeout: fSet, clearTimeout: fClr, times: TIMES }); H.eng = E;
   ok(E.state().cfg.nhom === 4 && E.state().cfg.phut === 30, 'mặc định: nhóm 4 acc, 30 phút');
   ok(E.addBulk('con', 1, 10, 'ENC', true) === 10 && E.state().accs.every(a => a.reg === 'can'), 'thêm nhanh con1…con10, đánh dấu chưa đăng ký');
   ok(E.addBulk('con', 5, 12, 'ENC', true) === 2, 'thêm trùng → chỉ thêm con11, con12');
@@ -78,6 +80,18 @@ function fakeHost(behave) {
   E.setCfg({ phut: 1, lap: true }); H.opened.length = 0; E.start(); for (let k = 0; k < 480; k++) await sleep(1000); const opened = H.opened.length; E.stop(); while (E.state().run.on) await sleep(1000);
   ok(opened > 12, `"chạy lại từ đầu": hết danh sách quay lại nhóm đầu (${opened} lượt mở trong 8 phút)`);
   ok(st.m['vll.accs'] && st.m['vll.cfg'] && st.m['vll.cycle'], 'lưu acc / cài đặt / tiến độ');
+  // ---- phát triển nhân vật ----
+  E.setCfg({ ip: false, lap: false, phut: 5, nhom: 4, tnOn: true, knOn: true, knList: [{ ten: 'Vân Long Kích', max: 10 }] }); TIMES.ptGap = 120000; H.pt = []; E.resetToday(); E.start(); while (E.state().run.on) await sleep(1000);
+  const p1 = H.pt.find(x => x[0] === 'con1');
+  ok(p1 && p1[1].phai.on && p1[1].phai.ten === 'Thiên Nhẫn' && p1[1].phai.ds.length === 5 && p1[1].phai.ds.includes('Thiên Vương'), 'vào game → gửi lệnh vào phái: hệ Hỏa ưu tiên Thiên Nhẫn + phái đã chọn của 5 hệ');
+  ok(p1[1].tn.on && p1[1].tn.rows[0].noi === 3 && p1[1].kn.list[0].ten === 'Vân Long Kích', 'gửi kèm bảng tiềm năng + danh sách kỹ năng');
+  ok(H.pt.filter(x => x[0] === 'con1').length >= 2, `trong lúc chơi cứ ${TIMES.ptGap / 60000} phút cộng điểm lại (con1: ${H.pt.filter(x => x[0] === 'con1').length} lần)`);
+  ok(E.state().accs.find(a => a.user === 'con1').lvl === 12 && E.state().logs.some(l => /con1: cấp 12 · phái: đã vào Thiên Nhẫn/.test(l)), 'lưu cấp + phái của acc, ghi nhật ký');
+  E.setCfg({ phai: { ...E.state().cfg.phai, hoa: 'Cái Bang' } }); H.pt = []; E.resetToday(); E.start(); while (E.state().run.on) await sleep(1000);
+  ok(H.pt[0][1].phai.ten === 'Cái Bang', 'đổi phái hệ Hỏa sang Cái Bang → gửi Cái Bang');
+  E.setCfg({ phaiOn: false, tnOn: false, knOn: false }); H.pt = []; E.resetToday(); E.start(); while (E.state().run.on) await sleep(1000);
+  ok(H.pt.length === 0, 'tắt cả 3 → không gửi lệnh phát triển');
+  TIMES.ptGap = undefined;
   // ---- đổi IP theo nhóm (proxy) ----
   const P = E.parseProxies('1.1.1.1:8080\n2.2.2.2:3128:u2:p2\nu3:p3@px3.vn:8000\nsocks5://4.4.4.4:1080\nhttp://u5:p5@5.5.5.5:80\n# chú thích\nrác\n6.6.6.6:99999');
   ok(P.length === 7 && P[0].host === '1.1.1.1' && P[0].port === 8080 && P[1].user === 'u2' && P[1].pass === 'p2' && P[2].host === 'px3.vn' && P[2].user === 'u3' && P[3].scheme === 'socks5' && P[4].scheme === 'http' && P[4].user === 'u5' && P[5].bad && P[6].bad, 'đọc 5 kiểu proxy, báo dòng lỗi / cổng sai');

@@ -64,6 +64,23 @@ with sync_playwright() as p:
     chk(r['ok'] and pg.evaluate('KTC.knb') == 1000 and r.get('knbLoai') == 'KNB khóa', 'không có thẻ + "vẫn đổi" → đổi ra KNB khóa')
     pg.evaluate("CH.lvl = 90; KTC.knb = 0; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
     chk(r.get('skip') and 'cấp 90' in r['why'], 'nhân vật dưới cấp 100 → không mua thẻ, giữ vạn')
+    # Phát triển nhân vật: vào phái / tiềm năng / kỹ năng
+    PT = {'phai': {'on': True, 'ten': 'Thiên Nhẫn', 'ds': ['Thiên Vương', 'Đường Môn', 'Thúy Yên', 'Thiên Nhẫn', 'Võ Đang']},
+          'tn': {'on': True, 'rows': [{'tu': 1, 'den': 50, 'suc': 3, 'than': 2, 'sinh': 0, 'noi': 0}, {'tu': 51, 'den': 200, 'suc': 0, 'than': 0, 'sinh': 2, 'noi': 3}]},
+          'kn': {'on': True, 'list': [{'ten': 'Vân Long Kích', 'max': 2}, {'ten': 'Liệt Hỏa Tình Thiên', 'max': 5}, {'ten': 'Không Có Thật', 'max': 3}]}}
+    pg.evaluate("CH.lvl = 9; CH.fac = 'vo'; document.querySelector('#faction').textContent = 'Vô Phái'; CH.tn = 0; CH.kn = 0; 0")
+    r = cmd('phatTrien', PT); chk('cấp 9 < 10' in ' '.join(r['lines']) and pg.evaluate('CH.fac') == 'vo', 'cấp 9 → chưa vào phái: ' + ' | '.join(r['lines'])[:110])
+    pg.evaluate("CH.lvl = 60; CH.tn = 10; CH.kn = 3; 0")
+    r = cmd('phatTrien', PT); L = ' | '.join(r['lines']); a = pg.evaluate('CH.attr'); k = pg.evaluate('CH.sk')
+    chk(pg.evaluate('CH.fac') == 'Thiên Nhẫn' and 'đã vào Thiên Nhẫn' in L, 'cấp 60, Vô Phái → vào Thiên Nhẫn (hệ Hỏa)')
+    chk(a['sinh'] == 14 and a['noi'] == 16 and a['suc'] == 10 and pg.evaluate('CH.tn') == 0, f"10 tiềm năng, cấp 60 dùng dòng 51–200 (0·0·2·3) → Sinh +4, Nội +6: {a}")
+    chk(k['Vân Long Kích'] == 2 and k['Liệt Hỏa Tình Thiên'] == 1 and pg.evaluate('CH.kn') == 0, f"3 điểm kỹ năng: Vân Long Kích tới cấp 2 rồi Liệt Hỏa +1: {k}")
+    chk('không thấy Không Có Thật' in L, 'kỹ năng không có trong bảng → báo tên')
+    r = cmd('phatTrien', PT); L = ' | '.join(r['lines']); chk('đã có phái' in L and 'không còn điểm tiềm năng' in L, 'lần sau: đã có phái, hết điểm → không bấm gì: ' + L[:120])
+    pg.evaluate("CH.lvl = 20; CH.tn = 5; 0"); r = cmd('phatTrien', {'tn': PT['tn']}); a = pg.evaluate('CH.attr'); chk(a['suc'] == 13 and a['than'] == 12, f"cấp 20 dùng dòng 1–50 (3·2·0·0) → Sức +3, Thân +2: {a}")
+    r = cmd('quetKn', {}); chk(r['ok'] and [x['ten'] for x in r['list']] == ['Tàn Dương Như Huyết', 'Liệt Hỏa Tình Thiên', 'Vân Long Kích'], 'Quét kỹ năng: đọc đủ 3 tên ' + str([x['ten'] for x in r.get('list', [])]))
+    pg.evaluate("CH.fac='vo'; document.querySelector('#faction').textContent='Vô Phái'; CH.he='kim'; 0"); r = cmd('phatTrien', {'phai': {'on': True, 'ten': 'Thiên Nhẫn', 'ds': PT['phai']['ds']}})
+    chk(pg.evaluate('CH.fac') == 'Thiên Vương', 'nhân vật hệ Kim: Thiên Nhẫn bị từ chối → tự thử Thiên Vương (phái đã đặt cho hệ Kim): ' + ' | '.join(r['lines'])[:120])
     chk(not errs, 'không lỗi JS ' + '; '.join(errs)[:300])
     pg.close()
     # 4) không thấy nút → gửi soi

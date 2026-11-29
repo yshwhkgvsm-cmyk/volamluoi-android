@@ -15,6 +15,7 @@ window.VLLHost = {
   close: i => { __calls.push(['close', i]); delete __live[i]; },
   toGame: (i, ch, a) => { const args = JSON.parse(a); __calls.push(['toGame', i, ch]);
     if (ch === 'lab:sched:cmd') rep(i, ['lab:sched:reply', args[0], { ok: true, got: ['điểm danh'], knbDone: true }]);
+    if (ch === 'vll:cmd' && args[1] === 'phatTrien') rep(i, ['vll:reply', args[0], { ok: true, lines: ['phái: đã vào Thiên Nhẫn'], lvl: 11 }]);
     if (ch === 'vll:cmd' && args[1] === 'doiKnb') rep(i, ['vll:reply', args[0], { ok: true, bought: 1000, total: 1000, knbLoai: 'KNB thường' }]);
     if (ch === 'ui:cmd' && args[0] === 'delegate') rep(i, ['game:delegated']); },
   setProxy: (id, j) => { const p = JSON.parse(j); __calls.push(['setProxy', p && p.host]); setTimeout(() => vllOnProxy(id, JSON.stringify(p ? { ok: true, ip: '103.9.9.' + p.host.split('.')[3] } : { ok: true, ip: '45.1.1.1' })), 50); },
@@ -70,6 +71,17 @@ with sync_playwright() as p:
     chk(pg.input_value('#cHe') == 'hoa' and pg.input_value('#cSex') == 'nu', 'mặc định tạo nhân vật hệ Hỏa, Nữ')
     chk(pg.is_checked('#cThe') and pg.input_value('#cTheK') == 'giu', 'mặc định: kiểm Thẻ Giao Dịch trước khi đổi KNB, chưa bật được thì giữ vạn')
     pg.select_option('#cTheK', 'doi'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).theKhong") == 'doi', 'đổi tùy chọn "vẫn đổi (ra KNB khóa)"'); pg.select_option('#cTheK', 'giu')
+    chk(pg.locator('#tPhai input[type=radio]').count() == 10 and pg.is_checked('#tPhai input[name=ph_hoa][value="Thiên Nhẫn"]'), 'bảng phái: 5 hệ × 2 phái, Hỏa mặc định Thiên Nhẫn')
+    pg.check('#tPhai input[name=ph_hoa][value="Cái Bang"]'); pg.wait_for_timeout(100); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).phai.hoa") == 'Cái Bang', 'chọn Cái Bang cho hệ Hỏa')
+    pg.check('#tPhai input[name=ph_kim][value="Thiếu Lâm"]'); pg.wait_for_timeout(100); pg.select_option('#cHe', 'kim'); pg.wait_for_timeout(150)
+    chk('chỉ nhận Nam' in pg.inner_text('#phaiNote'), 'hệ Kim + Thiếu Lâm + Nữ → cảnh báo Thiếu Lâm chỉ nhận Nam'); pg.select_option('#cHe', 'hoa'); pg.wait_for_timeout(100)
+    pg.click('#tnPre button[data-p="3,2,0,0"]'); pg.wait_for_timeout(100); r0 = pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).tnRows[0]")
+    chk(r0['suc'] == 3 and r0['than'] == 2 and pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).tnOn"), 'mẫu "Ngoại công" → bảng tiềm năng 3·2·0·0 và bật tự cộng')
+    pg.click('#tnAdd'); pg.wait_for_timeout(100); pg.locator('#tTn tr[data-k="1"] [data-f="noi"]').fill('5'); pg.locator('#tTn tr[data-k="1"] [data-f="noi"]').press('Tab'); pg.wait_for_timeout(100)
+    rows = pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).tnRows"); chk(len(rows) == 2 and rows[1]['tu'] == 201 and rows[1]['den'] == 250 and rows[1]['noi'] == 5, f'thêm khoảng cấp + sửa ô: {rows[1]}')
+    pg.click('#knAdd'); pg.wait_for_timeout(100); pg.locator('#tKn input.t').last.fill('Vân Long Kích'); pg.locator('#tKn input.t').last.press('Tab'); pg.click('#knAdd'); pg.wait_for_timeout(100); pg.locator('#tKn input.t').last.fill('Liệt Hỏa Tình Thiên'); pg.locator('#tKn input.t').last.press('Tab'); pg.wait_for_timeout(100)
+    pg.click('#tKn [data-up="1"]'); pg.wait_for_timeout(100); kl = [x['ten'] for x in pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).knList")]
+    chk(kl == ['Liệt Hỏa Tình Thiên', 'Vân Long Kích'], f'thêm 2 kỹ năng + đổi thứ tự bằng ↑: {kl}')
     pg.screenshot(path=str(T / 'shot-cfg.png'), full_page=True)
     pg.click('nav [data-t=run]'); pg.click('#go'); pg.wait_for_timeout(800)
     calls = pg.evaluate('__calls')

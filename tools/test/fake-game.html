@@ -10,14 +10,14 @@
 <div id="csel" class="hidden"><div id="csSlots"></div><button id="csNew">Tạo Nhân Vật</button><button id="csGo">Vào Game</button></div>
 <button id="u20ktc">Kỳ Trân Các</button><div id="t-inv"></div>
 <div id="heroName">Võ Lâm Idle</div><div id="stageLbl"></div>
-<div id="u20menu"><span class="u20mi" data-u="inv">Túi</span></div><div id="toast"></div><div id="chatBox"><input type="text" id="chatIn"></div>
+<div id="u20menu"><span class="u20mi" data-u="inv">Túi</span><span class="u20mi" data-u="char">Nhân Vật</span><span class="u20mi" data-u="skill">Kỹ Năng</span><span class="u20mi" data-u="mp">Môn Phái</span></div><div id="faction">Vô Phái</div><div id="toast"></div><div id="chatBox"><input type="text" id="chatIn"></div>
 <script>
 // ===== máy chủ giả =====
 const SV = { users: { cu: { pass: '123456', chars: [{ name: 'CuCu', he: 1, sex: 0 }] } }, names: new Set(['CuCu', 'con1']) };
 const $ = s => document.querySelector(s); let me = null;
 const toast = t => { $('#toast').textContent = t; clearTimeout(window.__tt); window.__tt = setTimeout(() => $('#toast').textContent = '', 2500); };
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
-window.H5 = { st: {}, G: () => null };
+window.H5 = { st: {}, G: k => k === 'S' && window.CH ? { name: CH.name, lvl: CH.lvl, fac: CH.fac, sex: 1, attr: { ...CH.attr }, sk: { ...CH.sk } } : null };
 $('#ngStart').onclick = () => { show('#modal', true); $('#mBody').innerHTML = '<input id="ngU"><input id="ngP" type="password"><button id="ngIn">Đăng Nhập</button>';
   $('#ngIn').onclick = () => { const u = $('#ngU').value, p = $('#ngP').value, a = SV.users[u]; if (!a || a.pass !== p) { toast('Sai tài khoản hoặc mật khẩu'); return; }
     me = u; show('#modal', false); show('#ngTitle', false); drawCsel(); show('#csel', true); }; };
@@ -32,7 +32,20 @@ for (const o of document.querySelectorAll('#cnew .opt')) o.onclick = () => { con
 $('#cnGo').onclick = () => { const n = $('#cnName').value.trim(); if (sel.sex == null || sel.he == null) return toast('Chọn giới tính và ngũ hành'); if (n.length < 3) return toast('Tên quá ngắn'); if (SV.names.has(n)) return toast('Tên nhân vật đã tồn tại');
   SV.names.add(n); SV.users[me].chars.push({ name: n, he: sel.he, sex: sel.sex }); show('#cnew', false); drawCsel(); show('#csel', true); };
 // ===== nhân vật + Kỳ Trân Các + túi đồ =====
-const ITEMS = {}; const CH = { name: 'x', lvl: 100, buf: {}, bag: [] }; window.H5.st.wallet = { knbk: 500, knb: 0, van: 2000 }; window.H5.oldItem = id => ITEMS[id] || null;
+const ITEMS = {}; const CH = window.CH = { name: 'x', lvl: 100, buf: {}, bag: [], he: 'hoa', fac: 'vo', attr: { suc: 10, than: 10, sinh: 10, noi: 10 }, tn: 0, kn: 0,
+  sk: { 'Tàn Dương Như Huyết': 1, 'Liệt Hỏa Tình Thiên': 0, 'Vân Long Kích': 0 } };
+const FAC_HE = { 'Thiếu Lâm': 'kim', 'Thiên Vương': 'kim', 'Đường Môn': 'moc', 'Ngũ Độc': 'moc', 'Nga My': 'thuy', 'Thúy Yên': 'thuy', 'Thiên Nhẫn': 'hoa', 'Cái Bang': 'hoa', 'Côn Lôn': 'tho', 'Võ Đang': 'tho' };
+document.querySelector('#u20menu [data-u="mp"]').onclick = () => { if (CH.lvl < 10) return toast('Cấp 10 mới vào được phái'); show('#modal', true); let pick = '';
+  $('#mBody').innerHTML = '<h3>Chọn môn phái</h3>' + Object.keys(FAC_HE).map(f => `<div class="fac">${f}</div>`).join('') + '<button id="mpGo">Gia Nhập</button>';
+  for (const e of document.querySelectorAll('#mBody .fac')) e.onclick = () => { pick = e.textContent; for (const x of document.querySelectorAll('#mBody .fac')) x.classList.toggle('on', x === e); };
+  $('#mpGo').onclick = () => { if (!pick) return toast('Chọn phái'); if (FAC_HE[pick] !== CH.he) return toast('Không đúng hệ'); CH.fac = pick; $('#faction').textContent = pick + (pick === 'Thiên Nhẫn' ? ' Giáo' : ' phái'); toast('Gia nhập thành công'); show('#modal', false); }; };
+document.querySelector('#u20menu [data-u="char"]').onclick = () => { show('#modal', true); drawChar(); };
+function drawChar() { const L = { suc: 'Sức mạnh', than: 'Thân pháp', sinh: 'Sinh khí', noi: 'Nội công' };
+  $('#mBody').innerHTML = `<div>Điểm tiềm năng: ${CH.tn}</div>` + Object.entries(L).map(([k, n]) => `<div class="st"><span>${n}</span> <b>${CH.attr[k]}</b> <button class="stAdd" data-k="${k}">+</button></div>`).join('');
+  for (const b of document.querySelectorAll('.stAdd')) b.onclick = () => { if (CH.tn <= 0) return; CH.tn--; CH.attr[b.dataset.k]++; drawChar(); }; }
+document.querySelector('#u20menu [data-u="skill"]').onclick = () => { show('#modal', true); drawSk(); };
+function drawSk() { $('#mBody').innerHTML = `<div>Điểm kỹ năng: ${CH.kn}</div>` + Object.entries(CH.sk).map(([n, l]) => `<div class="skr"><b>${n}</b><span>Cấp ${l}</span><button data-sk="${n}">+</button></div>`).join('');
+  for (const b of document.querySelectorAll('#mBody [data-sk]')) b.onclick = () => { if (CH.kn <= 0) return; CH.kn--; CH.sk[b.dataset.sk]++; drawSk(); }; } window.H5.st.wallet = { knbk: 500, knb: 0, van: 2000 }; window.H5.oldItem = id => ITEMS[id] || null;
 window.KTC = { knb: 0, theMua: 0 };
 $('#u20ktc').onclick = () => { show('#modal', true); drawKtc(1); };
 function drawKtc(cat) { const W = window.H5.st.wallet;

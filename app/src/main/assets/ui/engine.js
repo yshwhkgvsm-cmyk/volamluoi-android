@@ -6,7 +6,10 @@
   const vnDay = t => new Date((t || Date.now()) + 7 * 3600e3).toISOString().slice(0, 10);
   const DEFAULT_CFG = { dt: false, dg: false, wb: false, tower: false, bossHK: false, autoFight: false, dtReward: 'xp', dtRewardOrder: ['xp', 'item', 'gold', 'luck'], farmMap: '', bossReturn: 'farm' };
   const DEF = () => ({ nhom: 4, phut: 30, dangKy: true, taoNv: true, he: 'hoa', sex: 'nu', tenKieu: 'user', tenTien: '', knb: true, hb: true, uyThac: true, lap: false, vaoGame: 5,
-    ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu' });
+    ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
+    phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
+    tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [] });
+  const FAC = { kim: ['Thiếu Lâm', 'Thiên Vương'], moc: ['Đường Môn', 'Ngũ Độc'], thuy: ['Nga My', 'Thúy Yên'], hoa: ['Thiên Nhẫn', 'Cái Bang'], tho: ['Côn Lôn', 'Võ Đang'] };
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
   function parseProxies(text) {
     const out = [];
@@ -71,6 +74,17 @@
     let seq = 0;
     async function sCmd(i, cmd, arg, ms) { const rid = 'a' + (++seq) + '_' + now(); host.send(i, 'lab:sched:cmd', [rid, cmd, arg == null ? null : arg]); const r = await waitMsg(i, m => m[0] === 'lab:sched:reply' && m[1] === rid && (m[2] || { ok: false, err: 'rỗng' }), ms); return r || { ok: false, err: 'ô không trả lời' }; }
     async function vCmd(i, cmd, arg, ms) { const rid = 'v' + (++seq) + '_' + now(); host.send(i, 'vll:cmd', [rid, cmd, arg == null ? {} : arg]); const r = await waitMsg(i, m => m[0] === 'vll:reply' && m[1] === rid && (m[2] || { ok: false, why: 'rỗng' }), ms); return r || { ok: false, why: 'ô không trả lời' }; }
+    const ptOn = () => cfg.phaiOn || cfg.tnOn || cfg.knOn;
+    const ptArg = () => ({ phai: { on: !!cfg.phaiOn, ten: (cfg.phai || {})[cfg.he] || FAC[cfg.he][0], ds: Object.keys(FAC).map(h => (cfg.phai || {})[h] || FAC[h][0]) },
+      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [] } });
+    const soiOnceSeen = new Set();
+    async function phatTrien(i, acc) {
+      const r = await vCmd(i, 'phatTrien', ptArg(), T('pt', 150000)); if (stopped()) return;
+      for (const sx of r.sois || []) addSoi(acc, sx);
+      if (r.soiOnce && !soiOnceSeen.has(acc.user + r.soiOnce.why)) { soiOnceSeen.add(acc.user + r.soiOnce.why); addSoi(acc, r.soiOnce); }
+      if (r.lines && r.lines.length) log(`${acc.user}: ${r.lvl ? 'cấp ' + r.lvl + ' · ' : ''}${r.lines.join(' · ')}`); else if (!r.ok) log(`${acc.user}: phát triển nhân vật lỗi: ${r.why || '?'}`);
+      if (r.lvl) { acc.lvl = r.lvl; if (r.fac) acc.fac = r.fac; saveAccs(); }
+    }
     function addSoi(acc, soi) { soiList.unshift({ user: acc.user, ...soi }); soiList = soiList.slice(0, 10); save('vll.soi', soiList); log(`${acc.user}: đã lưu bản Soi giao diện (${soi.why || ''}) — mở Nhật ký › Gửi bản Soi`); }
     const tenOf = (acc) => cfg.tenKieu === 'tien' && cfg.tenTien ? cfg.tenTien + String(accs.indexOf(acc) + 1) : acc.user;
     function creds(acc, x) {
@@ -116,8 +130,13 @@
         }
         if (cfg.hb) { const h = await sCmd(i, 'hbAll', null, T('hb', 120000)); chk(); log(`${acc.user}: Hồng Bao ${h.ok ? 'xong' : 'lỗi: ' + (h.err || '?')}`); }
       }
+      if (ptOn()) { set('phái / tiềm năng / kỹ năng'); await phatTrien(i, acc); chk(); }
       set('đang chơi', '');
-      while (now() < ctx.deadline) { chk(); await sleep(Math.min(T('tick', 5000), Math.max(10, ctx.deadline - now()))); }
+      let ptAt = now();
+      while (now() < ctx.deadline) {
+        chk(); await sleep(Math.min(T('tick', 5000), Math.max(10, ctx.deadline - now())));
+        if (ptOn() && now() - ptAt >= T('ptGap', 10 * 60e3) && ctx.deadline - now() > 60e3) { ptAt = now(); set('phái / tiềm năng / kỹ năng'); await phatTrien(i, acc); set('đang chơi'); }   // lên cấp trong lúc chơi → cộng tiếp
+      }
       chk();
       if (cfg.uyThac) {
         set('ủy thác');
@@ -191,7 +210,9 @@
       setAcc(id, p) { const a = accs.find(x => x.id === id); if (!a) return; for (const k of ['off', 'reg', 'char']) if (k in p) a[k] = p[k]; saveAccs(); emit(); },
       resetToday() { cyc = { done: {}, pending: {} }; saveCyc(); emit(); },
       clearLog() { logs.length = 0; emit(); },
-      proxies: () => proxyList(), parseProxies,
+      proxies: () => proxyList(), parseProxies, FAC,
+      async quetKn(i) { const s = slots[i]; if (!s || s.phase !== 'ingame') return { ok: false, why: 'ô này chưa vào game' }; if (!['đang chơi', 'xong'].includes(s.st)) return { ok: false, why: 'ô đang làm việc khác (' + s.st + '), chờ tới "đang chơi"' };
+        const r = await vCmd(i, 'quetKn', {}, T('quet', 60000)); if (r.soi) addSoi(s.acc, r.soi); if (r.ok) log(`${s.acc.user}: quét được ${r.list.length} kỹ năng`); return r; },
       async testProxies() { const L = proxyList(), out = []; for (let k = 0; k < L.length; k++) { const p = L[k]; const r = host.check ? await Promise.resolve(host.check(p)) : { ok: false, why: 'app chưa hỗ trợ' }; out.push({ k: k + 1, label: p.label, ...r }); log(`kiểm proxy ${k + 1} (${p.label}): ${r.ok ? 'IP ' + r.ip : '❌ ' + r.why}`); } return out; }
     };
   }

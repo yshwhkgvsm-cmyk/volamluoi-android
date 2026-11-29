@@ -1,4 +1,4 @@
-# Võ Lâm Lười Android 1.2.0
+# Võ Lâm Lười Android 1.3.0
 
 App Android chạy game https://volamidle.pages.dev trong nhiều ô (WebView), dùng lại phần chạy trong game của **LuoiSpeed V1.0 (V11.20.1)**, thêm:
 
@@ -6,6 +6,9 @@ App Android chạy game https://volamidle.pages.dev trong nhiều ô (WebView), 
 - **Xoay nhóm như LuoiSpeed**: mỗi nhóm 3–8 acc, chạy 1–180 phút/nhóm → ủy thác → đóng → nhóm kế. Có thể lặp lại từ đầu.
 - **Đăng ký nhanh**: acc chưa có thì tự bấm "Đăng Ký" ở màn chào, điền tài khoản + mật khẩu.
 - **Tạo nhân vật hệ Hỏa, giới tính Nữ** (đổi được hệ / giới tính trong Cài đặt). Trùng tên → tự thêm 2 chữ cái.
+- **Vào phái khi đủ cấp 10**: chọn phái cho từng hệ (Kim: Thiếu Lâm / Thiên Vương, Mộc: Đường Môn / Ngũ Độc, Thủy: Nga My / Thúy Yên, Hỏa: Thiên Nhẫn / Cái Bang, Thổ: Côn Lôn / Võ Đang). Game không nhận phái ưu tiên (sai hệ) → tự thử phái đã chọn của hệ khác.
+- **Bảng điểm Tiềm năng**: tỉ lệ Sức · Thân · Sinh · Nội theo khoảng cấp (mẫu Nội công / Ngoại công / Cân bằng / Máu trâu), tự cộng mỗi lần có điểm.
+- **Bảng điểm Kỹ năng**: danh sách ưu tiên + cấp tối đa, quét tên kỹ năng từ ô đang chơi. Cộng ngay sau khi vào game và cứ 10 phút một lần trong lúc chơi.
 - **Thẻ Giao Dịch trước khi đổi KNB**: kiểm thẻ còn hạn; chưa có thì mua (200 KNB khóa) và bấm Dùng trong túi, rồi mới đổi vạn → KNB thường. Không bật được thẻ (dưới cấp 100, thiếu KNB khóa…) → giữ vạn hoặc vẫn đổi ra KNB khóa (tùy chọn). Nhớ giờ mua thẻ từng acc, không mua lại trong 23 giờ.
 - **Nhận quà / đổi KNB, mở Hồng Bao / Đại Hồng Bao** (lệnh `daily` / `hbAll` của bản PC), **ủy thác** cuối nhóm.
 - Mỗi acc 1 hồ sơ WebView riêng (như `persist:acc_…` của bản PC), mật khẩu mã hóa bằng Android Keystore.
