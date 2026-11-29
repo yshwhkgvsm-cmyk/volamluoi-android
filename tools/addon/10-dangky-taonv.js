@@ -104,6 +104,30 @@ async function taoNv(o) {
   return { ok: false, why: 'trùng tên 4 lần' };
 }
 
+// ---------- màn CHỌN nhân vật còn trống (acc mới) → bấm "Tạo nhân vật" để mở #cnew ----------
+// Game có 2 giao diện chọn nhân vật: #csel (mới, toàn màn hình) và modal cũ #mBody [data-play].
+const NO_CHAR = /^(\+|＋|trống|ô trống|chưa có( nhân vật)?|tạo( nhân vật| mới)?|empty|new)$/i;
+function cselEmpty() {
+  const cs = $('#csel'); if (!vis(cs)) return null;
+  const slots = $$('.cs-slot', cs);
+  const hasChar = slots.some(sl => { const t = txt(sl); return t && !NO_CHAR.test(norm(t)) && !/tạo/.test(norm(t)); });
+  return hasChar ? null : cs;
+}
+function legacyEmpty() {
+  const m = $('#modal'); if (!m || m.classList.contains('hidden')) return null;
+  if ($$('#mBody [data-play]').some(vis)) return null;
+  return leafByText($('#mBody') || m, /tạo\s*nhân\s*vật|tạo\s*mới/i, 24) ? m : null;
+}
+async function moManTao() {
+  const root = cselEmpty() || legacyEmpty(); if (!root) return false;
+  const b = leafByText(root, /^(\+|＋|tạo nhân vật|tạo mới|tạo|tạo nv)$/i, 16) || leafByText(root, /tạo\s*nhân\s*vật/i, 24)
+    || $$('.cs-slot', root).find(sl => NO_CHAR.test(norm(txt(sl))) || !txt(sl));
+  if (!b) return 'không thấy nút Tạo nhân vật ở màn chọn nhân vật';
+  b.click(); await sleep(1200);
+  if (!vis($('#cnew'))) { const go = leafByText(root, /tạo\s*nhân\s*vật|tạo\s*mới|xác\s*nhận/i, 24); if (go && go !== b) { go.click(); await sleep(1200); } }
+  return vis($('#cnew')) ? true : 'bấm Tạo nhân vật nhưng chưa thấy màn tạo';
+}
+
 // ---------- điều phối theo tài khoản ----------
 let A = {};
 window.addEventListener('DOMContentLoaded', async () => {
@@ -115,18 +139,28 @@ window.addEventListener('DOMContentLoaded', async () => {
     ev('reg', r); log(`đăng ký ${creds.user}: ${r.ok ? (r.exists ? 'tài khoản đã có' : 'xong') : r.why}`);
     return;   // app sẽ tải lại ô để đăng nhập
   }
-  if (A.taoNv) {   // trông màn tạo nhân vật suốt phiên
-    let busy = false, done = 0;
+  if (A.taoNv) {   // trông màn chọn / tạo nhân vật suốt phiên
+    let busy = false, done = 0, mo = 0, soiSent = {};
+    const soiOnce = k => { if (soiSent[k]) return; soiSent[k] = 1; ev('soi', { ok: true, soi: soi('tự lưu lần đầu thấy ' + k) }); };
     setInterval(async () => {
-      if (busy || done >= 2 || !vis($('#cnew'))) return; busy = true;
-      try { const r = await taoNv(A); done++; ev('char', r); log(`tạo nhân vật: ${r.ok ? `xong "${r.ten}" (hệ Hỏa, Nữ)` : r.why}`); } catch (e) { ev('char', { ok: false, why: String(e && e.message) }); }
+      if (busy || done >= 2) return; busy = true;
+      try {
+        if (vis($('#cnew'))) {
+          soiOnce('màn tạo nhân vật');
+          const r = await taoNv(A); done++; ev('char', r); log(`tạo nhân vật: ${r.ok ? `xong "${r.ten}" (${A.he === 'hoa' ? 'hệ Hỏa' : A.he}, ${A.sex === 'nam' ? 'Nam' : 'Nữ'})` : r.why}`);
+        } else if (cselEmpty() || legacyEmpty()) {
+          soiOnce('màn chọn nhân vật trống');
+          if (mo < 3) { mo++; const r = await moManTao(); if (r !== true) { log(r || 'không mở được màn tạo nhân vật'); if (mo >= 3) ev('char', { ok: false, why: r || 'không mở được màn tạo nhân vật', soi: soi('chọn nhân vật: không mở được màn tạo') }); } }
+        }
+      } catch (e) { ev('char', { ok: false, why: String(e && e.message) }); }
       busy = false;
     }, 2000);
   }
 });
 ipcRenderer.on('vll:cmd', async (_e, rid, cmd, arg) => {
+  if (!['soi', 'screen', 'dangKy', 'taoNv'].includes(cmd)) return;   // lệnh của addon khác
   let r;
-  try { r = cmd === 'soi' ? { ok: true, soi: soi('bấm Soi') } : cmd === 'screen' ? { ok: true, screen: screen() } : cmd === 'dangKy' ? await dangKy(arg.user, arg.pass) : cmd === 'taoNv' ? await taoNv(arg || A) : { ok: false, why: 'lệnh lạ ' + cmd }; }
+  try { r = cmd === 'soi' ? { ok: true, soi: soi('bấm Soi') } : cmd === 'screen' ? { ok: true, screen: screen() } : cmd === 'dangKy' ? await dangKy(arg.user, arg.pass) : await taoNv(arg || A); }
   catch (e) { r = { ok: false, why: String(e && e.message) }; }
   ipcRenderer.send('vll:reply', rid, r);
 });

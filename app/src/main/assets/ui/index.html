@@ -31,6 +31,8 @@ button.big{width:100%;padding:14px;font-size:17px}
 .acc{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .acc:last-child{border-bottom:0}.acc .u{font-weight:600}.tag{font-size:11.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);margin-left:4px}
 .log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-height:60vh;overflow:auto}
+.ask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.askb{background:var(--card);color:var(--ink);border-radius:14px;padding:16px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}.askb p{margin:0 0 12px;font-size:15px}
 .banner{padding:10px;border-radius:10px;background:#fff3cd;color:#664d03;border:1px solid #ffe08a;margin-bottom:12px;font-size:14px}
 @media (prefers-color-scheme:dark){.banner{background:#332701;color:#ffe08a;border-color:#665100}}
 </style></head>
@@ -53,7 +55,8 @@ button.big{width:100%;padding:14px;font-size:17px}
     <div class="row"><button class="b p" id="add">Thêm</button><span class="mu" id="addMsg"></span></div>
     <details><summary class="mu">Dán danh sách (mỗi dòng: tài khoản|mật khẩu)</summary><textarea id="list" placeholder="con1|abc123&#10;con2|abc123"></textarea><button class="b" id="addList">Thêm danh sách</button></details>
   </div>
-  <div class="card"><div class="row"><h2 style="margin:0;flex:1">Danh sách <span class="mu" id="nAcc"></span></h2><button class="b" id="reset">Làm lại hôm nay</button><button class="b" id="del">Xóa đã chọn</button></div>
+  <div class="card"><div class="row"><h2 style="margin:0;flex:1">Danh sách <span class="mu" id="nAcc"></span></h2><button class="b" id="reset">Làm lại hôm nay</button></div>
+    <div class="row"><label><input type="checkbox" id="selAll"> Chọn tất cả</label><span style="flex:1"></span><button class="b" id="del">Xóa đã chọn</button></div>
     <div id="accs"></div></div>
 </section>
 <section id="cfg">
@@ -80,7 +83,12 @@ button.big{width:100%;padding:14px;font-size:17px}
     <div class="row">Tên nhân vật <select id="cTen"><option value="user">= tên tài khoản</option><option value="tien">tiền tố + số thứ tự</option></select><input class="w" id="cTenTien" placeholder="tiền tố tên, vd HoaNu"></div>
     <p class="mu">Trùng tên → tự thêm 2 chữ cái rồi thử lại.</p></div>
   <div class="card"><h2>Việc mỗi acc</h2>
-    <div class="row"><label><input type="checkbox" id="cKnb"> Đổi KNB + quà ngày (điểm danh, mốc cấp…)</label></div>
+    <p class="mu">Quà ngày (điểm danh, mốc cấp…) luôn nhận.</p>
+    <div class="row"><label><input type="checkbox" id="cKnb"> Đổi KNB bằng vạn (1 vạn = 1 KNB, tối đa 1.000/ngày)</label></div>
+    <div id="theBox" style="margin-left:26px">
+      <div class="row"><label><input type="checkbox" id="cThe"> Kiểm <b>Thẻ Giao Dịch</b> trước — chưa bật thì mua &amp; bật (200 KNB khóa, 24 giờ)</label></div>
+      <div class="row">Chưa bật được thẻ thì <select id="cTheK"><option value="giu">giữ vạn, không đổi</option><option value="doi">vẫn đổi (ra KNB khóa)</option></select></div>
+      <p class="mu">Có thẻ: vạn → KNB thường. Không thẻ: vạn → KNB khóa. Thẻ cần nhân vật cấp 100 và tài khoản ≥ 3 ngày.</p></div>
     <div class="row"><label><input type="checkbox" id="cHb"> Mở Hồng Bao / Đại Hồng Bao</label></div>
     <div class="row"><label><input type="checkbox" id="cUt"> Ủy thác cuối nhóm (bỏ tick = đăng xuất)</label></div></div>
   <div class="card"><h2>Điện thoại</h2>

@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -82,6 +83,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        ui.setWebChromeClient(new WebChromeClient());   // bật hộp thoại JS (thiếu dòng này confirm() luôn trả "Hủy")
         ui.addJavascriptInterface(new HostBridge(), "VLLHost");
         ui.loadUrl("https://appassets.androidplatform.net/assets/ui/index.html");
 

@@ -6,7 +6,7 @@
   const vnDay = t => new Date((t || Date.now()) + 7 * 3600e3).toISOString().slice(0, 10);
   const DEFAULT_CFG = { dt: false, dg: false, wb: false, tower: false, bossHK: false, autoFight: false, dtReward: 'xp', dtRewardOrder: ['xp', 'item', 'gold', 'luck'], farmMap: '', bossReturn: 'farm' };
   const DEF = () => ({ nhom: 4, phut: 30, dangKy: true, taoNv: true, he: 'hoa', sex: 'nu', tenKieu: 'user', tenTien: '', knb: true, hb: true, uyThac: true, lap: false, vaoGame: 5,
-    ip: false, ipHet: 'dung', proxyEnc: '' });
+    ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu' });
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
   function parseProxies(text) {
     const out = [];
@@ -70,6 +70,7 @@
     const waitMsg = (i, test, ms) => new Promise(res => { const w = { i, test, res }; w.t = setT(() => { done(w); res(null); }, ms); waiters.push(w); });
     let seq = 0;
     async function sCmd(i, cmd, arg, ms) { const rid = 'a' + (++seq) + '_' + now(); host.send(i, 'lab:sched:cmd', [rid, cmd, arg == null ? null : arg]); const r = await waitMsg(i, m => m[0] === 'lab:sched:reply' && m[1] === rid && (m[2] || { ok: false, err: 'rỗng' }), ms); return r || { ok: false, err: 'ô không trả lời' }; }
+    async function vCmd(i, cmd, arg, ms) { const rid = 'v' + (++seq) + '_' + now(); host.send(i, 'vll:cmd', [rid, cmd, arg == null ? {} : arg]); const r = await waitMsg(i, m => m[0] === 'vll:reply' && m[1] === rid && (m[2] || { ok: false, why: 'rỗng' }), ms); return r || { ok: false, why: 'ô không trả lời' }; }
     function addSoi(acc, soi) { soiList.unshift({ user: acc.user, ...soi }); soiList = soiList.slice(0, 10); save('vll.soi', soiList); log(`${acc.user}: đã lưu bản Soi giao diện (${soi.why || ''}) — mở Nhật ký › Gửi bản Soi`); }
     const tenOf = (acc) => cfg.tenKieu === 'tien' && cfg.tenTien ? cfg.tenTien + String(accs.indexOf(acc) + 1) : acc.user;
     function creds(acc, x) {
@@ -102,10 +103,17 @@
       if (!inGame) throw new Error(`quá ${cfg.vaoGame} phút chưa vào game (${s.screen || s.phase || '?'})`);
       if (acc.char !== 'ok') { acc.char = 'ok'; saveAccs(); }
       host.send(i, 'lab:auto:cfg', [AUTO()]);
-      if (cfg.knb || cfg.hb) {
+      {   // quà ngày luôn nhận; KNB + Hồng Bao theo tick
         set('nhận quà');
-        const d = await sCmd(i, 'daily', { knbDone: !cfg.knb, triDone: true }, T('daily', 180000)); chk();
-        log(`${acc.user}: quà ${d.ok ? (d.got && d.got.length ? d.got.join(', ') : 'đã nhận hết') : 'lỗi: ' + (d.err || '?')}${cfg.knb ? (d.knbDone ? '' : ' · KNB chưa đổi') : ''}`);
+        const d = await sCmd(i, 'daily', { knbDone: true, triDone: true }, T('daily', 180000)); chk();   // quà ngày (KNB đổi riêng ở dưới, sau khi kiểm Thẻ Giao Dịch)
+        log(`${acc.user}: quà ${d.ok ? (d.got && d.got.length ? d.got.join(', ') : 'đã nhận hết') : 'lỗi: ' + (d.err || '?')}`);
+        if (cfg.knb) {
+          set('thẻ GD + đổi KNB');
+          const k = await vCmd(i, 'doiKnb', { the: cfg.the !== false, theKhong: cfg.theKhong, theAt: acc.theAt || 0 }, T('knb', 180000)); chk();
+          if (k.theBought) { acc.theAt = now(); saveAccs(); }
+          if (k.soi) addSoi(acc, k.soi);
+          log(`${acc.user}: ${k.skip ? '⏸ ' + k.why : k.ok ? `đổi ${k.bought == null ? '?' : k.bought} ${k.knbLoai || 'KNB'}${k.total != null ? ` (hôm nay ${k.total})` : ''}` : 'đổi KNB lỗi: ' + (k.why || '?')}`);
+        }
         if (cfg.hb) { const h = await sCmd(i, 'hbAll', null, T('hb', 120000)); chk(); log(`${acc.user}: Hồng Bao ${h.ok ? 'xong' : 'lỗi: ' + (h.err || '?')}`); }
       }
       set('đang chơi', '');

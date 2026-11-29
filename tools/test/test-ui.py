@@ -15,6 +15,7 @@ window.VLLHost = {
   close: i => { __calls.push(['close', i]); delete __live[i]; },
   toGame: (i, ch, a) => { const args = JSON.parse(a); __calls.push(['toGame', i, ch]);
     if (ch === 'lab:sched:cmd') rep(i, ['lab:sched:reply', args[0], { ok: true, got: ['điểm danh'], knbDone: true }]);
+    if (ch === 'vll:cmd' && args[1] === 'doiKnb') rep(i, ['vll:reply', args[0], { ok: true, bought: 1000, total: 1000, knbLoai: 'KNB thường' }]);
     if (ch === 'ui:cmd' && args[0] === 'delegate') rep(i, ['game:delegated']); },
   setProxy: (id, j) => { const p = JSON.parse(j); __calls.push(['setProxy', p && p.host]); setTimeout(() => vllOnProxy(id, JSON.stringify(p ? { ok: true, ip: '103.9.9.' + p.host.split('.')[3] } : { ok: true, ip: '45.1.1.1' })), 50); },
   checkProxy: (id, j) => { const p = JSON.parse(j); setTimeout(() => vllOnProxy(id, JSON.stringify(p.host === '9.9.9.9' ? { ok: false, why: 'hết thời gian' } : { ok: true, ip: '103.9.9.' + p.host.split('.')[3] })), 50); },
@@ -40,6 +41,16 @@ with sync_playwright() as p:
     chk(pg.locator('.tag.warn').count() == 6, '6 acc gắn nhãn "chưa ĐK" (sẽ đăng ký nhanh)')
     chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.accs'))[0].pass") == 'E:abc123', 'mật khẩu lưu dạng đã mã hóa (qua Keystore)')
     pg.screenshot(path=str(T / 'shot-acc.png'), full_page=True)
+    pg.click('#del'); chk(any(c[0] == 'toast' and 'Chưa chọn' in c[1] for c in pg.evaluate('__calls')), 'Xóa khi chưa chọn → nhắc tick ô')
+    pg.locator('[data-sel]').nth(1).check(); pg.locator('[data-sel]').nth(4).check()
+    chk(pg.inner_text('#del') == 'Xóa 2 acc đã chọn', 'nút hiện số acc đã chọn')
+    pg.click('#del'); pg.wait_for_timeout(100); chk(pg.locator('.ask').count() == 1 and 'con2' in pg.inner_text('.ask') and 'con5' in pg.inner_text('.ask'), 'hộp hỏi (tự vẽ, không dùng confirm) liệt kê acc sẽ xóa')
+    pg.click('.ask [data-v="0"]'); pg.wait_for_timeout(100); chk(pg.locator('.acc').count() == 6, 'bấm Hủy → không xóa')
+    pg.click('#del'); pg.click('.ask [data-v="1"]'); pg.wait_for_timeout(150)
+    users = [x.strip() for x in pg.locator('.acc .u').all_inner_texts()]
+    chk(users == ['con1', 'con3', 'con4', 'con6'] and ['drop', 'con2'] in pg.evaluate('__calls'), f'bấm Xóa → xóa con2, con5 + dọn hồ sơ trình duyệt: còn {users}')
+    pg.check('#selAll'); chk(pg.inner_text('#del') == 'Xóa 4 acc đã chọn', 'Chọn tất cả → chọn 4 acc'); pg.uncheck('#selAll')
+    pg.fill('#pf', 'con'); pg.fill('#a1', '1'); pg.fill('#a2', '6'); pg.fill('#pw', 'abc123'); pg.click('#add'); pg.wait_for_timeout(150)
     pg.click('nav [data-t=cfg]')
     chk(pg.locator('#cNhom button').count() == 6 and pg.locator('#cNhom button.on').inner_text() == '4', 'chọn nhóm 3–8 acc (đang 4)')
     pg.click('#cIp'); chk(not pg.is_checked('#cIp') and any(c[0] == 'toast' and 'proxy' in c[1] for c in pg.evaluate('__calls')), 'bật đổi IP khi chưa có proxy → nhắc')
@@ -48,7 +59,7 @@ with sync_playwright() as p:
     chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).proxyEnc").startswith('E:'), 'danh sách proxy lưu dạng mã hóa')
     pg.click('#cProxyTest'); pg.wait_for_timeout(800); t = pg.inner_text('#cProxyRes')
     chk('IP 103.9.9.11' in t and 'hết thời gian' in t and 'IP 103.9.9.22' in t, 'Kiểm tra proxy: hiện IP từng proxy, báo proxy chết')
-    pg.on('dialog', lambda d: d.accept()); pg.click('#cIp'); pg.wait_for_timeout(150)
+    pg.click('#cIp'); pg.wait_for_timeout(150); pg.click('.ask [data-v="1"]'); pg.wait_for_timeout(150)
     chk(pg.is_checked('#cIp') and pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).nhom") == 3, 'bật đổi IP → hỏi và đặt nhóm 3 acc / 1 IP')
     pg.click('#cIp'); pg.wait_for_timeout(100)
     pg.click('#cNhom button[data-v="6"]'); pg.wait_for_timeout(100); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).nhom") == 6, 'đổi sang nhóm 6')
@@ -57,6 +68,8 @@ with sync_playwright() as p:
     pg.fill('#cPhut', '180'); pg.press('#cPhut', 'Tab'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).phut") == 180, 'gõ 180 phút')
     pg.fill('#cPhut', '1'); pg.press('#cPhut', 'Tab')
     chk(pg.input_value('#cHe') == 'hoa' and pg.input_value('#cSex') == 'nu', 'mặc định tạo nhân vật hệ Hỏa, Nữ')
+    chk(pg.is_checked('#cThe') and pg.input_value('#cTheK') == 'giu', 'mặc định: kiểm Thẻ Giao Dịch trước khi đổi KNB, chưa bật được thì giữ vạn')
+    pg.select_option('#cTheK', 'doi'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).theKhong") == 'doi', 'đổi tùy chọn "vẫn đổi (ra KNB khóa)"'); pg.select_option('#cTheK', 'giu')
     pg.screenshot(path=str(T / 'shot-cfg.png'), full_page=True)
     pg.click('nav [data-t=run]'); pg.click('#go'); pg.wait_for_timeout(800)
     calls = pg.evaluate('__calls')

@@ -28,6 +28,7 @@ function fakeHost(behave) {
     dec: s => s === 'ENC' ? 'abc123' : '',
     send: (i, ch, args) => { const c = H.live[i]; if (!c) return; H.sent.push([c.user, ch, args]); const b = behave(c.user) || {};
       if (ch === 'lab:sched:cmd') { const [rid, cmd] = args; reply(i, ['lab:sched:reply', rid, cmd === 'daily' ? { ok: true, got: ['điểm danh'], knbDone: true } : { ok: true }]); }
+      if (ch === 'vll:cmd' && args[1] === 'doiKnb') { H.knb = H.knb || []; H.knb.push([c.user, args[2]]); const fresh = !args[2].theAt; reply(i, ['vll:reply', args[0], { ok: true, bought: 1000, total: 1000, theBought: fresh, knbLoai: 'KNB thường', the: { ok: true, how: fresh ? 'đã mua' : 'mua chưa tới 23 giờ trước' } }]); }
       if (ch === 'ui:cmd' && args[0] === 'delegate') reply(i, b.delegFail ? ['game:action-result', 'delegate', false, 'chưa lưu xong'] : ['game:delegated']);
       if (ch === 'ui:cmd' && args[0] === 'logout!') reply(i, ['game:action-result', 'logout', true, '']); }
   });
@@ -53,7 +54,9 @@ function fakeHost(behave) {
   ok(first.android.dangKy && !first.autoLogin && first.pass === 'abc123', 'acc mới: mở với Đăng ký nhanh, chưa tự đăng nhập, giải mã mật khẩu');
   const re = H.opened.find(o => o[1] === 'con1(tải lại)'); ok(re && re[2].autoLogin && !re[2].android.dangKy && re[2].android.taoNv && re[2].android.he === 'hoa' && re[2].android.sex === 'nu', 'đăng ký xong → tải lại ô để đăng nhập, bật tạo nhân vật hệ Hỏa Nữ');
   ok(S.accs.find(a => a.user === 'con1').reg === 'ok' && S.accs.find(a => a.user === 'con1').char === 'ok', 'con1: lưu đã đăng ký + đã có nhân vật');
-  ok(H.sent.some(x => x[0] === 'con1' && x[1] === 'lab:sched:cmd' && x[2][1] === 'daily') && H.sent.some(x => x[0] === 'con1' && x[2][1] === 'hbAll'), 'vào game → nhận quà/KNB + Hồng Bao');
+  ok(H.sent.some(x => x[0] === 'con1' && x[1] === 'lab:sched:cmd' && x[2][1] === 'daily' && x[2][2].knbDone === true) && H.sent.some(x => x[0] === 'con1' && x[2][1] === 'hbAll'), 'vào game → nhận quà (không đổi KNB trong bước quà) + Hồng Bao');
+  const k1 = (H.knb || []).find(x => x[0] === 'con1'); ok(k1 && k1[1].the === true && k1[1].theKhong === 'giu' && !k1[1].theAt, 'đổi KNB: kiểm Thẻ Giao Dịch trước, chưa bật được thì giữ vạn');
+  ok(S.accs.find(a => a.user === 'con1').theAt > 0, 'mua thẻ → nhớ giờ mua của acc (không mua lại trong 23 giờ)');
   ok(H.sent.some(x => x[0] === 'con1' && x[1] === 'lab:auto:cfg' && x[2][0].qua.knb === true && x[2][0].daily === false), 'gửi cài đặt quà cho ô (lịch tự động của client tắt, điều phối lo)');
   const done = Object.keys(S.cyc.done).map(id => S.accs.find(a => a.id === id).user).sort();
   ok(JSON.stringify(done) === JSON.stringify(['con1', 'con10', 'con11', 'con12', 'con2', 'con4', 'con5', 'con8']), 'ủy thác xong 8 acc: ' + done.join(','));
@@ -65,6 +68,8 @@ function fakeHost(behave) {
   // chạy lại cùng ngày: bỏ acc đã xong
   H.opened.length = 0; delete beh.con3; delete beh.con6; delete beh.con7; delete beh.con9; E.start(); while (E.state().run.on) await sleep(1000);
   ok(H.opened.filter(o => !/tải lại/.test(o[1])).map(o => o[1]).sort().join() === 'con3,con6,con7,con9', 'chạy lại hôm nay: chỉ chạy 4 acc còn lỗi');
+  E.resetToday(); H.knb = []; E.start(); while (E.state().run.on) await sleep(1000);
+  ok(H.knb.find(x => x[0] === 'con1')[1].theAt > 0, 'lần chạy sau: gửi giờ mua thẻ cũ → ô biết thẻ còn hạn');
   // dừng giữa chừng
   E.resetToday(); E.setCfg({ phut: 60 }); E.start(); for (let k = 0; k < 300; k++) await sleep(1000); E.stop(); while (E.state().run.on) await sleep(1000);
   ok(!Object.keys(H.live).length && E.state().logs.some(l => /đã dừng/.test(l)), 'Dừng: đóng hết ô, ghi "đã dừng"');

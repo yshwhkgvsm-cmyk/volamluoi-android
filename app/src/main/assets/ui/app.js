@@ -22,6 +22,15 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const E = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const toast = m => call('toast', m) == null && console.log(m);
+  // Hộp hỏi Có/Không tự vẽ (confirm() của WebView Android có máy không hiện → luôn trả "Hủy")
+  function hoi(msg, yes = 'Đồng ý', no = 'Hủy') {
+    return new Promise(res => {
+      const w = document.createElement('div'); w.className = 'ask';
+      w.innerHTML = `<div class="askb"><p>${E(msg)}</p><div class="row" style="justify-content:flex-end"><button class="b" data-v="0">${E(no)}</button><button class="b p" data-v="1">${E(yes)}</button></div></div>`;
+      w.onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v == null && e.target !== w) return; w.remove(); res(v === '1'); };
+      document.body.appendChild(w);
+    });
+  }
   let dirty = false, wasOn = false;
   const eng = VLLEngine.createEngine({ host, store: localStorage, onChange: () => { dirty = true; }, onLog: () => { dirty = true; } });
   window.vllOnGame = (i, json) => { try { eng.onGame(i, typeof json === 'string' ? JSON.parse(json) : json); } catch (e) { console.warn(e); } };
@@ -60,24 +69,36 @@
     render(true);
   };
   $('#addList').onclick = () => { const n = eng.addList($('#list').value, p => call('enc', p), $('#chuaDk').checked); toast(`đã thêm ${n} acc`); $('#list').value = ''; render(true); };
-  $('#del').onclick = () => { const ids = $$('[data-sel]:checked').map(x => x.dataset.sel); if (!ids.length) return toast('chưa chọn acc nào'); if (!confirm(`Xóa ${ids.length} acc?`)) return; try { eng.remove(ids); ids.forEach(id => call('dropProfile', id)); } catch (e) { toast(e.message); } render(true); };
-  $('#reset').onclick = () => { if (confirm('Xóa dấu "xong hôm nay" của mọi acc để chạy lại?')) { eng.resetToday(); render(true); } };
+  $('#del').onclick = async () => {
+    const ids = $$('[data-sel]:checked').map(x => x.dataset.sel); if (!ids.length) return toast('Chưa chọn acc nào — tick ô vuông trước tên acc');
+    const S = eng.state(); if (S.run.on) return toast('Đang chạy — bấm ■ Dừng trước khi xóa');
+    const users = S.accs.filter(a => ids.includes(a.id)).map(a => a.user);
+    if (!await hoi(`Xóa ${ids.length} acc: ${users.slice(0, 6).join(', ')}${users.length > 6 ? '…' : ''}?`, 'Xóa')) return;
+    try { eng.remove(ids); users.forEach(u => call('dropProfile', u)); toast(`đã xóa ${ids.length} acc`); } catch (e) { toast(e.message); }
+    $('#selAll').checked = false; render(true);
+  };
+  $('#selAll').onchange = e => { for (const c of $$('[data-sel]')) c.checked = e.target.checked; selInfo(); };
+  const selInfo = () => { const n = $$('[data-sel]:checked').length; $('#del').textContent = n ? `Xóa ${n} acc đã chọn` : 'Xóa đã chọn'; };
+  $('#accs').onchange = e => { if (e.target.matches('[data-sel]')) selInfo(); };
+  $('#reset').onclick = async () => { if (await hoi('Xóa dấu "xong hôm nay" của mọi acc để chạy lại?')) { eng.resetToday(); render(true); } };
   function renderAcc(S) {
     $('#nAcc').textContent = `(${S.accs.length})`;
     $('#accs').innerHTML = S.accs.map(a => { const d = S.cyc.done[a.id] === S.today, p = S.cyc.pending[a.id];
       return `<div class="acc"><input type="checkbox" data-sel="${E(a.id)}"><div><span class="u">${E(a.user)}</span>${a.reg !== 'ok' ? '<span class="tag warn">chưa ĐK</span>' : ''}${a.char === 'ok' ? '<span class="tag">có NV</span>' : ''}${a.off ? '<span class="tag">bỏ qua</span>' : ''}
         <div class="mu">${d ? '<span class="ok">✓ xong hôm nay</span>' : p ? `<span class="bad">${E(p).slice(0, 90)}</span>` : 'chưa chạy hôm nay'}</div></div>
         <button class="b" data-off="${E(a.id)}">${a.off ? 'Bật' : 'Bỏ qua'}</button></div>`; }).join('') || '<p class="mu">Chưa có tài khoản. Thêm nhanh ở trên.</p>';
+    selInfo();
     for (const b of $$('[data-off]')) b.onclick = () => { const a = S.accs.find(x => x.id === b.dataset.off); eng.setAcc(a.id, { off: !a.off }); render(true); };
   }
   // ---- Cài đặt ----
   const chips = (el, vals, cur, fn, lab = v => v) => { el.innerHTML = vals.map(v => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${lab(v)}</button>`).join(''); for (const b of el.querySelectorAll('button')) b.onclick = () => { fn(+b.dataset.v); render(true); }; };
   const bind = (sel, key, get = el => el.checked) => { $(sel).onchange = () => { eng.setCfg({ [key]: get($(sel)) }); render(true); }; };
+  bind('#cThe', 'the'); bind('#cTheK', 'theKhong', el => el.value);
   bind('#cLap', 'lap'); bind('#cDk', 'dangKy'); bind('#cTao', 'taoNv'); bind('#cKnb', 'knb'); bind('#cHb', 'hb'); bind('#cUt', 'uyThac');
   bind('#cPhut', 'phut', el => +el.value); bind('#cVao', 'vaoGame', el => +el.value);
   bind('#cHe', 'he', el => el.value); bind('#cSex', 'sex', el => el.value); bind('#cTen', 'tenKieu', el => el.value); bind('#cTenTien', 'tenTien', el => el.value.trim());
   let proxyDirty = false;
-  $('#cIp').onchange = e => { if (e.target.checked && !eng.parseProxies($('#cProxy').value).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); } if (e.target.checked && eng.state().cfg.nhom > 3 && confirm('Đặt mỗi nhóm 3 acc / 1 IP?')) eng.setCfg({ nhom: 3 }); eng.setCfg({ ip: e.target.checked }); render(true); };
+  $('#cIp').onchange = async e => { const on = e.target.checked; if (on && !eng.parseProxies($('#cProxy').value).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); } eng.setCfg({ ip: on }); if (on && eng.state().cfg.nhom > 3 && await hoi('Đặt mỗi nhóm 3 acc / 1 IP?')) eng.setCfg({ nhom: 3 }); render(true); };
   $('#cIpHet').onchange = e => { eng.setCfg({ ipHet: e.target.value }); };
   $('#cProxy').oninput = () => { proxyDirty = true; render(true); };
   $('#cProxy').onchange = () => { const t = $('#cProxy').value.trim(); const enc = t ? call('enc', t) : ''; if (t && !enc) return toast('không mã hóa được danh sách proxy'); eng.setCfg({ proxyEnc: enc }); proxyDirty = false; render(true); };
@@ -92,7 +113,8 @@
     const L = eng.parseProxies($('#cProxy').value), good = L.filter(x => !x.bad).length, badL = L.filter(x => x.bad);
     $('#cProxyInfo').innerHTML = `${good} proxy hợp lệ${badL.length ? ` · <span class="bad">${badL.length} dòng lỗi: ${E(badL[0].bad)}</span>` : ''}${good && S.accs.length ? ` · ${Math.ceil(S.accs.filter(a => !a.off).length / c.nhom)} nhóm / lượt` : ''}`;
     chips($('#cPhutQ'), [1, 2, 5, 10, 15, 30, 60, 90, 120, 180], c.phut, v => eng.setCfg({ phut: v }), v => v + "'");
-    for (const [s, k] of [['#cLap', 'lap'], ['#cDk', 'dangKy'], ['#cTao', 'taoNv'], ['#cKnb', 'knb'], ['#cHb', 'hb'], ['#cUt', 'uyThac']]) $(s).checked = !!c[k];
+    for (const [s, k] of [['#cLap', 'lap'], ['#cDk', 'dangKy'], ['#cTao', 'taoNv'], ['#cKnb', 'knb'], ['#cHb', 'hb'], ['#cUt', 'uyThac'], ['#cThe', 'the']]) $(s).checked = !!c[k];
+    $('#cTheK').value = c.theKhong || 'giu'; $('#theBox').style.opacity = c.knb ? 1 : .45;
     for (const [s, k] of [['#cPhut', 'phut'], ['#cVao', 'vaoGame'], ['#cHe', 'he'], ['#cSex', 'sex'], ['#cTen', 'tenKieu'], ['#cTenTien', 'tenTien']]) if (document.activeElement !== $(s)) $(s).value = c[k];
     $('#cTenTien').style.display = c.tenKieu === 'tien' ? '' : 'none';
     $('#cAwake').checked = !!localStorage.getItem('vll.awake');

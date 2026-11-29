@@ -39,7 +39,8 @@ with sync_playwright() as p:
     except Exception as e: print('    (chờ tạo nhân vật quá lâu)', [m for m in pg.evaluate('window.__out') if m[0] in ('bot:log','lab:auto:log','bot:phase')][-12:])
     c = (evs(pg, 'char') or [{}])[0]
     ch = pg.evaluate("SV.users.moi.chars[0] || null")
-    chk(c.get('ok') and ch and ch['he'] == 3 and ch['sex'] == 1, f"tạo nhân vật hệ Hỏa (3), Nữ (1): {ch}")
+    chk(c.get('ok') and ch and ch['he'] == 3 and ch['sex'] == 1, f"acc mới vào màn CHỌN nhân vật trống → bấm Tạo → tạo hệ Hỏa (3), Nữ (1): {ch}")
+    chk(any(m[0] == 'vll:event' and m[1].get('type') == 'soi' for m in pg.evaluate('window.__out')), 'tự lưu bản Soi lần đầu gặp màn chọn / tạo nhân vật')
     chk(ch and ch['name'] != 'con1' and ch['name'].startswith('con1'), f"tên 'con1' đã có → tự thêm chữ: {ch and ch['name']}")
     try: pg.wait_for_function("document.querySelector('#heroName').textContent !== 'Võ Lâm Idle'", timeout=30000)
     except Exception: pass
@@ -49,6 +50,20 @@ with sync_playwright() as p:
     chk(any(m[0] == 'bot:phase' for m in pg.evaluate('window.__out')), 'ô game gửi trạng thái (bot:phase) về app')
     r = pg.evaluate("new Promise(res => { const iv=setInterval(()=>{const x=window.__out.find(m=>m[0]==='vll:reply'&&m[1]==='s1'); if(x){clearInterval(iv);res(x[2]);}},100); window.__vllIpc('vll:cmd',['s1','soi',{}]); })")
     chk(r['ok'] and r['soi']['screen'] == 'trong-game' and len(r['soi']['items']) > 0, 'Soi: ghi màn hiện tại + các nút')
+    # Thẻ Giao Dịch → đổi KNB
+    cmd = lambda c, a: pg.evaluate("([c,a]) => new Promise(res => { const rid='k'+Math.random(); const iv=setInterval(()=>{const x=window.__out.find(m=>m[0]==='vll:reply'&&m[1]===rid); if(x){clearInterval(iv);res(x[2]);}},100); window.__vllIpc('vll:cmd',[rid,c,a]); })", [c, a])
+    r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
+    st = pg.evaluate("({ w: H5.st.wallet, buf: CH.buf, mua: KTC.theMua, knb: KTC.knb })")
+    chk(r['ok'] and r.get('theBought') and st['mua'] == 1 and st['buf'].get('gd'), 'chưa có thẻ → mua Thẻ Giao Dịch (200 KNB khóa) + bấm Dùng trong túi: ' + str((r.get('the') or {}).get('how')))
+    chk(st['knb'] == 1000 and st['w']['knb'] == 1000 and st['w']['knbk'] == 300, f"có thẻ → đổi 1.000 vạn ra KNB THƯỜNG (KNB {st['w']['knb']}, khóa {st['w']['knbk']})")
+    pg.evaluate("KTC.knb = 0; H5.st.wallet.van = 2000; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
+    chk(r['ok'] and not r.get('theBought') and pg.evaluate('KTC.theMua') == 1, 'thẻ còn hạn → không mua lại, đổi luôn: ' + str((r.get('the') or {}).get('how')))
+    pg.evaluate("CH.buf = {}; H5.st.wallet.knbk = 50; KTC.knb = 0; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
+    chk(r.get('skip') and pg.evaluate('KTC.knb') == 0 and 'giữ vạn' in r['why'], 'không đủ KNB khóa mua thẻ + "giữ vạn" → không đổi KNB: ' + r['why'][:70])
+    r = cmd('doiKnb', {'the': True, 'theKhong': 'doi', 'theAt': 0})
+    chk(r['ok'] and pg.evaluate('KTC.knb') == 1000 and r.get('knbLoai') == 'KNB khóa', 'không có thẻ + "vẫn đổi" → đổi ra KNB khóa')
+    pg.evaluate("CH.lvl = 90; KTC.knb = 0; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
+    chk(r.get('skip') and 'cấp 90' in r['why'], 'nhân vật dưới cấp 100 → không mua thẻ, giữ vạn')
     chk(not errs, 'không lỗi JS ' + '; '.join(errs)[:300])
     pg.close()
     # 4) không thấy nút → gửi soi
