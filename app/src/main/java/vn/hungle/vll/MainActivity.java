@@ -183,6 +183,15 @@ public class MainActivity extends Activity {
         main.post(() -> ui.evaluateJavascript("window.vllOnSlot&&vllOnSlot(" + i + "," + JSONObject.quote(ev) + ")", null));
     }
 
+    OpenVpnMan vpn;
+    OpenVpnMan vpn() { if (vpn == null) vpn = new OpenVpnMan(this); return vpn; }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (vpn != null && vpn.onResult(req, res, data)) return;
+        super.onActivityResult(req, res, data);
+    }
+
     @Override
     public void onBackPressed() {
         if (!"ui".equals(mode)) { show("ui"); return; }
@@ -193,6 +202,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         for (GameSlot g : slots) g.close();
         if (ProxyMan.cur != null) ProxyMan.apply(this, null, r -> { });   // tắt app → bỏ proxy
+        if (vpn != null) vpn.release();
         try { ui.destroy(); } catch (Exception ignored) { }
         stopService(new Intent(this, KeepAliveService.class));
         super.onDestroy();
@@ -244,6 +254,26 @@ public class MainActivity extends Activity {
             ProxyMan.P p = ProxyMan.parse(json);
             if (p == null) { proxyDone(id, ProxyMan.err("proxy sai dạng")); return; }
             ProxyMan.check(p, r -> proxyDone(id, r));
+        }
+        // ---- OpenVPN (app "OpenVPN for Android") ----
+        @JavascriptInterface public String vpnInfo() { return vpn().info(); }
+        @JavascriptInterface public void vpnList(final String id, final String ignored) { main.post(() -> vpn().list(r -> proxyDone(id, r))); }
+        /** json {user,pass}: mở trình chọn tệp .ovpn (chọn nhiều), thêm vào app OpenVPN. */
+        @JavascriptInterface public void vpnImport(final String id, final String json) {
+            main.post(() -> {
+                String u = "", p = "";
+                try { JSONObject o = new JSONObject(json); u = o.optString("user", ""); p = o.optString("pass", ""); } catch (Exception ignored) { }
+                vpn().pickFiles(u, p, r -> proxyDone(id, r));
+            });
+        }
+        /** json {id,name} → nối cấu hình đó; "null" → ngắt. Xong gọi vllOnProxy(id, {ok, ip | why}). */
+        @JavascriptInterface public void vpnSet(final String id, final String json) {
+            main.post(() -> {
+                String uid = null, nm = null;
+                try { if (json != null && !"null".equals(json)) { JSONObject o = new JSONObject(json); uid = o.optString("id", null); nm = o.optString("name", null); } } catch (Exception ignored) { }
+                if (ProxyMan.cur != null) ProxyMan.apply(MainActivity.this, null, r -> { });
+                vpn().set(uid, nm, r -> proxyDone(id, r));
+            });
         }
         boolean ok(int i) { return i >= 0 && i < MAX_SLOTS; }
     }

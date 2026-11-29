@@ -29,3 +29,34 @@ jobs:
         with:
           name: VoLamLuoi-apk
           path: app/build/outputs/apk/release/*.apk
+
+  # Bản Windows cho VPS: cùng bảng điều khiển (ui/) + phần chạy trong game (vll-game.js) với bản Android.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Gói phần chạy trong game + chép giao diện dùng chung
+        shell: bash
+        run: |
+          node tools/bundle.js
+          node tools/test/test-engine.js
+          rm -rf windows/ui windows/game
+          cp -r app/src/main/assets/ui windows/ui
+          mkdir -p windows/game && cp app/src/main/assets/game/vll-game.js windows/game/
+          node windows/test/test-win.js
+      - name: Build Windows (zip + exe chạy ngay)
+        working-directory: windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoLamLuoi-windows
+          path: |
+            windows/dist/*.zip
+            windows/dist/*.exe

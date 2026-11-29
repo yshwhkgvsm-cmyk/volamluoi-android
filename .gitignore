@@ -4,3 +4,7 @@ app/build/
 local.properties
 .idea/
 *.iml
+windows/node_modules/
+windows/dist/
+windows/ui/
+windows/game/

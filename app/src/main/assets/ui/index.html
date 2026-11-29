@@ -40,7 +40,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 @media (prefers-color-scheme:dark){.banner{background:#332701;color:#ffe08a;border-color:#665100}}
 </style></head>
 <body>
-<header><h1>🔥 Võ Lâm Lười <small>Android · xoay nhóm · đăng ký nhanh · Hỏa Nữ · ủy thác</small></h1>
+<header><h1>🔥 Võ Lâm Lười <small><span id="plat">Android</span> · xoay nhóm · đăng ký nhanh · Hỏa Nữ · ủy thác</small></h1>
 <nav><button data-t="run" class="on">Chạy</button><button data-t="acc">Tài khoản</button><button data-t="cfg">Cài đặt</button><button data-t="log">Nhật ký</button></nav></header>
 <main>
 <div id="warn"></div>
@@ -63,6 +63,11 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <div id="accs"></div></div>
 </section>
 <section id="cfg">
+  <div class="card"><h2>▶ Chế độ chạy</h2>
+    <div class="row"><label><input type="radio" name="cheDo" value="day-du"> <span><b>Đầy đủ</b>: đăng ký (nếu cần) → đăng nhập → quà → chơi → ủy thác</span></label></div>
+    <div class="row"><label><input type="radio" name="cheDo" value="dang-ky"> <span><b>Chỉ đăng ký nhanh</b> các acc chưa đăng ký</span></label></div>
+    <div class="row" style="margin-left:26px"><label><input type="checkbox" id="cDkUt"> <span>rồi đăng nhập, tạo nhân vật và <b>ủy thác ngay</b> (bỏ quà / thời gian chơi)</span></label></div>
+    <div class="row">Chạy acc <select id="cLoc"><option value="tatca">Tất cả (cả chưa và đã đăng ký)</option><option value="chua">Chỉ acc chưa đăng ký</option><option value="da">Chỉ acc đã đăng ký</option></select></div></div>
   <div class="card"><h2>Xoay nhóm (như LuoiSpeed)</h2>
     <div class="row">Số acc mỗi nhóm <div class="chips" id="cNhom"></div></div>
     <div class="row">Thời gian chạy 1 nhóm <input type="number" id="cPhut" min="1" max="180"> phút</div>
@@ -70,14 +75,25 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <p class="mu">Mỗi nhóm: mở ô → đăng nhập → nhận quà → chơi tới hết thời gian → ủy thác → đóng → nhóm kế.</p>
     <div class="row"><label><input type="checkbox" id="cLap"> Hết danh sách thì chạy lại từ nhóm đầu</label></div>
     <div class="row">Chờ vào game tối đa <input type="number" id="cVao" min="1" max="30"> phút / acc</div></div>
-  <div class="card"><h2>🌐 Đổi IP theo nhóm (proxy)</h2>
-    <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật</b>: mỗi nhóm dùng 1 IP riêng</label></div>
+  <div class="card"><h2>🌐 Đổi IP (proxy / OpenVPN)</h2>
+    <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN</option></select></div>
+    <div class="row"><label><input type="checkbox" id="cIpLoi"> <span>Gặp lỗi → đổi IP ngay rồi <b>chạy lại các acc lỗi</b></span></label></div>
+    <div id="vpnBox">
+      <div class="mu" id="vpnInfo"></div>
+      <div class="row"><label><input type="checkbox" id="cVpnStart"> Đổi VPN ngay khi bắt đầu chạy</label></div>
+      <div class="row">Sau đó cứ mỗi <input type="number" id="cVpnN" min="1" max="100"> acc đổi 1 lần <span class="mu">(đổi lúc giữa 2 nhóm)</span></div>
+      <table class="tb" id="tVpn"></table>
+      <div class="row"><input class="w" id="vpnUser" placeholder="tên đăng nhập VPN (nếu .ovpn cần)" autocapitalize="off"><input class="w" id="vpnPass" type="password" placeholder="mật khẩu VPN"></div>
+      <div class="row"><button class="b p" id="vpnAdd">📥 Thêm tệp .ovpn</button><button class="b" id="vpnRe">Đọc lại danh sách</button><button class="b" id="vpnOff">Ngắt VPN</button></div>
+      <div class="mu" id="vpnMsg"></div>
+    </div>
+    <div id="proxyBox">
     <p class="mu">Nhóm 1 → proxy 1, nhóm 2 → proxy 2… (hết danh sách thì quay lại đầu). Đổi IP lúc mọi ô đã đóng; kiểm IP xong mới mở nhóm. Đặt <b>số acc mỗi nhóm = 3</b> để 3 acc / 1 IP.</p>
     <textarea id="cProxy" placeholder="Mỗi dòng 1 proxy:&#10;1.2.3.4:8080&#10;1.2.3.4:8080:user:pass&#10;user:pass@proxy.vn:3128&#10;socks5://5.6.7.8:1080" autocapitalize="off" spellcheck="false"></textarea>
     <div class="mu" id="cProxyInfo"></div>
     <div class="row">Proxy lỗi hết thì <select id="cIpHet"><option value="dung">dừng chạy</option><option value="that">chạy bằng IP thật</option></select></div>
     <div class="row"><button class="b" id="cProxyTest">Kiểm tra proxy</button></div><div id="cProxyRes" class="mu"></div>
-    <p class="mu">Android chỉ bật được 1 VPN và app không điều khiển được app VPN khác, nên dùng proxy HTTP/SOCKS5 (nhiều nhà VPN có bán kèm). SOCKS5 có mật khẩu WebView không hỗ trợ → dùng HTTP.</p></div>
+    <p class="mu">SOCKS5 có mật khẩu WebView không hỗ trợ → dùng proxy HTTP.</p></div></div>
   <div class="card"><h2>Tài khoản mới</h2>
     <div class="row"><label><input type="checkbox" id="cDk"> Đăng ký nhanh acc chưa có</label></div>
     <div class="row"><label><input type="checkbox" id="cTao"> Tạo nhân vật khi acc chưa có</label></div>
@@ -111,7 +127,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <div class="row"><label><input type="checkbox" id="cUt"> Ủy thác cuối nhóm (bỏ tick = đăng xuất)</label></div></div>
   <div class="card"><h2>Điện thoại</h2>
     <div class="row"><label><input type="checkbox" id="cAwake"> Giữ màn hình sáng khi đang chạy</label></div>
-    <p class="mu">Nên tắt "Tối ưu pin" cho app (Cài đặt › Ứng dụng › Võ Lâm Lười › Pin › Không hạn chế) để Android không đóng ô game.</p></div>
+    <p class="mu" id="pinTip">Nên tắt "Tối ưu pin" cho app (Cài đặt › Ứng dụng › Võ Lâm Lười › Pin › Không hạn chế) để Android không đóng ô game.</p></div>
 </section>
 <section id="log">
   <div class="card"><div class="row"><h2 style="margin:0;flex:1">Nhật ký</h2><button class="b" id="soi">Gửi bản Soi</button><button class="b" id="clr">Xóa</button></div>

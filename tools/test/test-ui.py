@@ -7,7 +7,7 @@ http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
 FAKE = r"""
-window.__calls = []; window.__live = {};
+window.__calls = []; window.__live = {}; window.__vpns = [{ id: 'u1', name: 'VN-1' }, { id: 'u2', name: 'VN-2' }];
 const rep = (i, m) => setTimeout(() => window.vllOnGame && vllOnGame(i, JSON.stringify(m)), 30);
 const boot = (i, c) => { __live[i] = c; if (c.android.dangKy) return rep(i, ['vll:event', { type: 'reg', ok: true }]); rep(i, ['bot:phase', 'ingame']); rep(i, ['bot:status', { name: 'NV ' + c.user, lv: '12' }]); };
 window.VLLHost = {
@@ -20,6 +20,10 @@ window.VLLHost = {
     if (ch === 'ui:cmd' && args[0] === 'delegate') rep(i, ['game:delegated']); },
   setProxy: (id, j) => { const p = JSON.parse(j); __calls.push(['setProxy', p && p.host]); setTimeout(() => vllOnProxy(id, JSON.stringify(p ? { ok: true, ip: '103.9.9.' + p.host.split('.')[3] } : { ok: true, ip: '45.1.1.1' })), 50); },
   checkProxy: (id, j) => { const p = JSON.parse(j); setTimeout(() => vllOnProxy(id, JSON.stringify(p.host === '9.9.9.9' ? { ok: false, why: 'hết thời gian' } : { ok: true, ip: '103.9.9.' + p.host.split('.')[3] })), 50); },
+  vpnInfo: () => JSON.stringify({ ok: true, msg: 'OpenVPN for Android đã cài' }),
+  vpnList: (id) => setTimeout(() => vllOnProxy(id, JSON.stringify({ ok: true, list: window.__vpns })), 30),
+  vpnImport: (id, j) => { __calls.push(['vpnImport', JSON.parse(j)]); window.__vpns.push({ id: 'u3', name: 'SG-1' }, { id: 'u4', name: 'JP-1' }); setTimeout(() => vllOnProxy(id, JSON.stringify({ ok: true, added: 2 })), 30); },
+  vpnSet: (id, j) => { const v = JSON.parse(j); __calls.push(['vpnSet', v && v.name]); setTimeout(() => vllOnProxy(id, JSON.stringify(v ? { ok: true, ip: '10.8.0.' + v.id.slice(1) } : { ok: true, ip: '45.1.1.1' })), 50); },
   show: m => __calls.push(['show', m]), enc: s => 'E:' + s, dec: s => s.slice(2), multiProfile: () => 'true',
   toast: m => __calls.push(['toast', m]), keepAlive: b => __calls.push(['keepAlive', b]), keepScreen: b => __calls.push(['keepScreen', b]), share: (t, n) => __calls.push(['share', n]), dropProfile: u => __calls.push(['drop', u])
 };"""
@@ -82,6 +86,23 @@ with sync_playwright() as p:
     pg.click('#knAdd'); pg.wait_for_timeout(100); pg.locator('#tKn input.t').last.fill('Vân Long Kích'); pg.locator('#tKn input.t').last.press('Tab'); pg.click('#knAdd'); pg.wait_for_timeout(100); pg.locator('#tKn input.t').last.fill('Liệt Hỏa Tình Thiên'); pg.locator('#tKn input.t').last.press('Tab'); pg.wait_for_timeout(100)
     pg.click('#tKn [data-up="1"]'); pg.wait_for_timeout(100); kl = [x['ten'] for x in pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).knList")]
     chk(kl == ['Liệt Hỏa Tình Thiên', 'Vân Long Kích'], f'thêm 2 kỹ năng + đổi thứ tự bằng ↑: {kl}')
+    # chế độ chạy
+    chk(pg.is_checked('input[name=cheDo][value="day-du"]') and pg.is_disabled('#cDkUt'), 'mặc định chế độ Đầy đủ (ô "ủy thác ngay" khóa)')
+    pg.check('input[name=cheDo][value="dang-ky"]'); pg.wait_for_timeout(100); pg.check('#cDkUt'); pg.wait_for_timeout(100)
+    cf = pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg'))"); chk(cf['cheDo'] == 'dang-ky' and cf['dkUyThac'] and pg.is_disabled('#cLoc'), 'chọn Chỉ đăng ký nhanh + ủy thác ngay (lọc acc khóa vì chỉ chạy acc chưa ĐK)')
+    pg.check('input[name=cheDo][value="day-du"]'); pg.wait_for_timeout(100); pg.select_option('#cLoc', 'da'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).locAcc") == 'da', 'Chạy acc: chỉ acc đã đăng ký'); pg.select_option('#cLoc', 'tatca')
+    # OpenVPN
+    pg.select_option('#cIpMode', 'vpn'); pg.wait_for_timeout(300)
+    chk(pg.is_visible('#vpnBox') and not pg.is_visible('#proxyBox') and 'đã cài' in pg.inner_text('#vpnInfo'), 'kiểu OpenVPN: hiện phần VPN, ẩn proxy, báo app OpenVPN')
+    chk(pg.locator('#tVpn [data-vid]').count() == 2, 'tự đọc 2 cấu hình VPN có sẵn')
+    pg.fill('#vpnUser', 'vpnuser'); pg.fill('#vpnPass', 'vpnpass'); pg.click('#vpnAdd'); pg.wait_for_timeout(300)
+    imp = [c for c in pg.evaluate('__calls') if c[0] == 'vpnImport'][-1][1]
+    chk(imp == {'user': 'vpnuser', 'pass': 'vpnpass'} and pg.locator('#tVpn [data-vid]').count() == 4 and 'đã thêm 2' in pg.inner_text('#vpnMsg'), 'Thêm tệp .ovpn (kèm tài khoản VPN) → danh sách 4 VPN')
+    pg.uncheck('#tVpn [data-vid="u2"]'); pg.wait_for_timeout(100); vl = pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).vpnList"); chk([v['on'] for v in vl] == [True, False, True, True], 'bỏ tick VN-2 khỏi vòng xoay')
+    pg.click('#tVpn [data-vtry="u3"]'); pg.wait_for_timeout(300); chk('SG-1' in pg.inner_text('#vpnMsg') and '10.8.0.3' in pg.inner_text('#vpnMsg'), 'Nối thử SG-1 → hiện IP')
+    pg.fill('#cVpnN', '3'); pg.press('#cVpnN', 'Tab'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg'))")['vpnN'] == 3 and pg.is_checked('#cVpnStart') and pg.is_checked('#cIpLoi'), 'mỗi 3 acc đổi VPN, đổi ngay khi bắt đầu, gặp lỗi đổi + chạy lại (mặc định bật)')
+    pg.screenshot(path=str(T / 'shot-vpn.png'), full_page=True)
+    pg.select_option('#cIpMode', 'proxy'); pg.wait_for_timeout(100)
     pg.screenshot(path=str(T / 'shot-cfg.png'), full_page=True)
     pg.click('nav [data-t=run]'); pg.click('#go'); pg.wait_for_timeout(800)
     calls = pg.evaluate('__calls')

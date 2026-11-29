@@ -1,7 +1,11 @@
-# Võ Lâm Lười Android 1.3.1
+# Võ Lâm Lười 1.4.0 — Android + Windows (VPS)
 
-App Android chạy game https://volamidle.pages.dev trong nhiều ô (WebView), dùng lại phần chạy trong game của **LuoiSpeed V1.0 (V11.20.1)**, thêm:
+Hai bản dùng chung bảng điều khiển và phần chạy trong game. App chạy game https://volamidle.pages.dev trong nhiều ô (WebView), dùng lại phần chạy trong game của **LuoiSpeed V1.0 (V11.20.1)**, thêm:
 
+- **Chế độ chạy**: *Đầy đủ* (đăng ký nếu cần → đăng nhập → quà → chơi → ủy thác) hoặc *Chỉ đăng ký nhanh* các acc chưa đăng ký, có tick *rồi tạo nhân vật và ủy thác ngay*. Chọn chạy *Tất cả acc* / *chỉ acc chưa đăng ký* / *chỉ acc đã đăng ký*.
+- **Đổi IP bằng OpenVPN**: đổi VPN ngay khi bắt đầu, sau đó cứ mỗi N acc (mặc định 3) đổi 1 lần (đổi lúc giữa 2 nhóm); acc nào lỗi (đăng ký / đăng nhập / ô bị đóng) → đổi VPN ngay rồi chạy lại các acc lỗi. Xoay vòng các cấu hình .ovpn đã tick; cấu hình nối không được → thử cái kế.
+  - Android: cần app **OpenVPN for Android** (de.blinkt.openvpn). Lần đầu bấm OK cho phép Võ Lâm Lười điều khiển. Thêm tệp .ovpn ngay trong app (kèm tên/mật khẩu VPN nếu tệp cần).
+  - Windows VPS: cần **OpenVPN** cho Windows (có OpenVPN GUI). Mở app bằng *Run as administrator* → app tự chạy openvpn.exe (ổn định nhất); không có quyền admin → nhờ OpenVPN GUI. Mỗi lần nối app tự thêm đường riêng cho IP đang Remote Desktop vào → **không bị văng khỏi VPS** khi VPN bật.
 - **Đổi IP theo nhóm (proxy)**: mỗi nhóm (vd 3 acc) dùng 1 proxy riêng — nhóm 1 → proxy 1, nhóm 2 → proxy 2… Đổi lúc mọi ô đã đóng, kiểm IP xong mới mở nhóm. Proxy chết → tự dùng proxy kế. Hết proxy → dừng hoặc chạy IP thật (tùy chọn).
 - **Xoay nhóm như LuoiSpeed**: mỗi nhóm 3–8 acc, chạy 1–180 phút/nhóm → ủy thác → đóng → nhóm kế. Có thể lặp lại từ đầu.
 - **Đăng ký nhanh**: acc chưa có thì tự bấm "Đăng Ký" ở màn chào, điền tài khoản + mật khẩu.
@@ -13,6 +17,11 @@ App Android chạy game https://volamidle.pages.dev trong nhiều ô (WebView), 
 - **Nhận quà / đổi KNB, mở Hồng Bao / Đại Hồng Bao** (lệnh `daily` / `hbAll` của bản PC), **ủy thác** cuối nhóm.
 - Mỗi acc 1 hồ sơ WebView riêng (như `persist:acc_…` của bản PC), mật khẩu mã hóa bằng Android Keystore.
 - Chạy nền bằng thông báo thường trực, giữ CPU + Wi-Fi.
+
+## Build
+Đẩy mã lên GitHub → tab **Actions** → lần chạy mới nhất có 2 gói:
+- **VoLamLuoi-apk** → giải nén → cài `app-release.apk` (Android).
+- **VoLamLuoi-windows** → `VoLamLuoi-Windows-1.4.0-x64.zip` (giải nén, chạy `VoLamLuoi.exe`) hoặc bản `.exe` chạy ngay không cần giải nén. Esc trong ô game = về bảng điều khiển, F12 = công cụ soi.
 
 ## Build APK
 
@@ -36,17 +45,20 @@ Khóa ký `app/vll.jks` (mật khẩu `vllandroid`) cố định → bản build
 | Đăng ký nhanh, tạo nhân vật, Soi | `tools/addon/10-dangky-taonv.js` |
 | Thay `require('electron')` bằng cầu nối Android | `tools/electron-shim.js`, `tools/bundle.js` |
 | Bảng điều khiển + bộ xoay nhóm | `app/src/main/assets/ui/` (`engine.js` = điều phối) |
-| Android (Java) | `app/src/main/java/vn/hungle/vll/` |
+| Android (Java) | `app/src/main/java/vn/hungle/vll/` (`OpenVpnMan.java` = điều khiển OpenVPN for Android qua AIDL) |
+| Windows (Electron) | `windows/` (`main.js`, `vpn-win.js` = OpenVPN Windows); CI chép `ui/` + `vll-game.js` vào khi build |
 
 ## Giới hạn
 - Cần **Android 8+** và **Android System WebView / Chrome bản mới** (có hồ sơ nhiều tài khoản). Máy cũ báo cảnh báo ở đầu app.
 - Mỗi ô là một trình duyệt: 4 ô cần máy ~6 GB RAM, 8 ô cần ~8–12 GB. Thiếu RAM Android sẽ đóng ô (nhật ký ghi "ô game bị Android đóng").
 - Tắt tối ưu pin cho app. Tắt màn hình lâu một số máy vẫn hạn chế vẽ game — bật "Giữ màn hình sáng" nếu cần.
 - **Màn Đăng Ký và Tạo nhân vật được dò theo chữ trên nút** (chưa đối chiếu giao diện thật). Không thấy nút → lưu **bản Soi** → Nhật ký › *Gửi bản Soi* để chỉnh lại cho đúng.
-- Đổi IP dùng **proxy HTTP / SOCKS5** (proxy áp cho cả app). Android chỉ bật được 1 VPN và app không điều khiển được app VPN khác. SOCKS5 có mật khẩu WebView không hỗ trợ → dùng HTTP có mật khẩu.
-- Chưa có: Bảng tổng đầy đủ, lịch Boss HK / Dã Tẩu / Tháp như bản PC, Discord, bản vá `.vlp`, module `.vlm`, đổi VPN.
+- Proxy: **HTTP / SOCKS5** (áp cho cả app). SOCKS5 có mật khẩu không hỗ trợ → dùng HTTP có mật khẩu.
+- OpenVPN đổi IP cho **cả máy**: các ô đang mở mất kết nối một lúc khi đổi → app chỉ đổi giữa 2 nhóm (mọi ô đã đóng).
+- Chưa có: Bảng tổng đầy đủ, lịch Boss HK / Dã Tẩu / Tháp như bản PC, Discord, bản vá `.vlp`, module `.vlm`.
 
 ## Kiểm thử (trên máy làm việc, game giả lập)
 - `python3 tools/test/test-game.py` — phần chạy trong game: đăng ký, đăng nhập, tạo nhân vật Hỏa/Nữ, chọn nhân vật, Soi.
 - `node tools/test/test-engine.js` — bộ xoay nhóm.
 - `python3 tools/test/test-ui.py` — bảng điều khiển trên khung điện thoại.
+- `node windows/test/test-win.js` — bản Windows (OpenVPN + main.js với Electron giả).
