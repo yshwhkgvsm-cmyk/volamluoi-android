@@ -20,7 +20,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.Gravity;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.webkit.WebViewAssetLoader;
@@ -47,6 +50,7 @@ public class MainActivity extends Activity {
     final GameSlot[] slots = new GameSlot[MAX_SLOTS];
     FrameLayout root, gameBox;
     WebView ui;
+    LinearLayout nav;   // thanh nút nổi khi đang xem game: về bảng điều khiển / lưới / ô kế
     String gameJs = "";
     String mode = "ui";
 
@@ -61,6 +65,15 @@ public class MainActivity extends Activity {
         root.addView(gameBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         ui = new WebView(this);
         root.addView(ui, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.addView(navBtn("◀ Bảng điều khiển", v -> show("ui")));
+        nav.addView(navBtn("▦ Tất cả ô", v -> show("grid")));
+        nav.addView(navBtn("Ô kế ▶", v -> nextSlot()));
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+        nlp.bottomMargin = dp(14); nlp.rightMargin = dp(10);
+        root.addView(nav, nlp);
+        nav.setVisibility(View.GONE);
         setContentView(root);
         for (int i = 0; i < MAX_SLOTS; i++) slots[i] = new GameSlot(this, i);
 
@@ -121,9 +134,36 @@ public class MainActivity extends Activity {
             k++;
         }
         if (focus >= 0 && slots[focus].web != null) slots[focus].web.bringToFront();
-        ui.setVisibility("ui".equals(mode) ? View.VISIBLE : View.INVISIBLE);
-        if ("ui".equals(mode)) ui.bringToFront();
+        boolean onUi = "ui".equals(mode);
+        ui.setVisibility(onUi ? View.VISIBLE : View.INVISIBLE);
+        if (onUi) ui.bringToFront();
+        nav.setVisibility(onUi ? View.GONE : View.VISIBLE);
+        if (!onUi) nav.bringToFront();   // thanh nút luôn nằm trên ô game
         root.requestLayout();
+    }
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    Button navBtn(String t, View.OnClickListener f) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTextColor(0xFFFFFFFF);
+        b.setBackgroundColor(0xCCA8321E);
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        b.setOnClickListener(f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(6);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    /** Xem ô game kế tiếp đang mở (vòng lại ô đầu). */
+    void nextSlot() {
+        int cur = mode.startsWith("slot:") ? parseInt(mode.substring(5), -1) : -1;
+        for (int k = 1; k <= MAX_SLOTS; k++) { int i = (cur + k + MAX_SLOTS) % MAX_SLOTS; if (slots[i].web != null) { show("slot:" + i); return; } }
+        show("ui");
     }
 
     static int parseInt(String s, int d) { try { return Integer.parseInt(s); } catch (Exception e) { return d; } }

@@ -2,12 +2,8 @@
 <body>
 <div id="ngTitle"><button id="ngStart">Bắt Đầu Trò Chơi</button><button id="bReg">Đăng Ký</button><button>Quên Mật Mã</button></div>
 <div id="modal" class="hidden"><button id="mClose">x</button><div id="mBody"></div></div>
-<div id="cnew" class="hidden"><h3>Tạo nhân vật</h3>
-  <div class="row">Giới tính: <span class="opt" data-sex="0">Nam</span><span class="opt" data-sex="1">Nữ</span></div>
-  <div class="row">Ngũ hành: <span class="opt" data-he="0">Kim</span><span class="opt" data-he="1">Mộc</span><span class="opt" data-he="2">Thủy</span><span class="opt" data-he="3">Hỏa</span><span class="opt" data-he="4">Thổ</span></div>
-  <p>Hệ Hỏa: Thiên Nhẫn, Cái Bang</p>
-  <input type="text" id="cnName" maxlength="12"><button id="cnGo">Tạo Nhân Vật</button></div>
-<div id="csel" class="hidden"><div id="csSlots"></div><button id="csNew">Tạo Nhân Vật</button><button id="csGo">Vào Game</button></div>
+<div id="cnew" class="hidden"></div>
+<div id="csel" class="hidden"></div>
 <button id="u20ktc">Kỳ Trân Các</button><div id="t-inv"></div>
 <div id="heroName">Võ Lâm Idle</div><div id="stageLbl"></div>
 <div id="u20menu"><span class="u20mi" data-u="inv">Túi</span><span class="u20mi" data-u="char">Nhân Vật</span><span class="u20mi" data-u="skill">Kỹ Năng</span><span class="u20mi" data-u="mp">Môn Phái</span></div><div id="faction">Vô Phái</div><div id="toast"></div><div id="chatBox"><input type="text" id="chatIn"></div>
@@ -21,16 +17,31 @@ window.H5 = { st: {}, G: k => k === 'S' && window.CH ? { name: CH.name, lvl: CH.
 $('#ngStart').onclick = () => { show('#modal', true); $('#mBody').innerHTML = '<input id="ngU"><input id="ngP" type="password"><button id="ngIn">Đăng Nhập</button>';
   $('#ngIn').onclick = () => { const u = $('#ngU').value, p = $('#ngP').value, a = SV.users[u]; if (!a || a.pass !== p) { toast('Sai tài khoản hoặc mật khẩu'); return; }
     me = u; show('#modal', false); show('#ngTitle', false); drawCsel(); show('#csel', true); }; };
-function drawCsel() { const a = SV.users[me]; $('#csSlots').innerHTML = a.chars.length ? a.chars.map((c, i) => `<div class="cs-slot ${i ? '' : 'on'}" data-i="${i}">${c.name} · cấp 1</div>`).join('') : '<div class="cs-slot" data-i="0">+</div>';
+function drawCselOld() { const a = SV.users[me]; $('#csSlots').innerHTML = a.chars.length ? a.chars.map((c, i) => `<div class="cs-slot ${i ? '' : 'on'}" data-i="${i}">${c.name} · cấp 1</div>`).join('') : '<div class="cs-slot" data-i="0">+</div>';
   $('#csGo').onclick = a.chars.length ? (() => { show('#csel', false); $('#heroName').textContent = a.chars[0].name; $('#stageLbl').textContent = 'Tương Dương'; window.H5.st.char = CH; }) : null; }
-$('#csNew').onclick = () => { show('#csel', false); show('#cnew', true); };
 $('#bReg').onclick = () => { show('#modal', true); $('#mBody').innerHTML = '<h3>Đăng ký nhanh</h3><input id="rgU" placeholder="Tài khoản"><input id="rgP" type="password"><input id="rgP2" type="password"><button id="rgGo">Đăng Ký</button>';
   $('#rgGo').onclick = () => { const u = $('#rgU').value, p = $('#rgP').value; if (p !== $('#rgP2').value) return toast('Mật khẩu nhập lại không khớp'); if (SV.users[u]) return toast('Tài khoản đã tồn tại');
     SV.users[u] = { pass: p, chars: [] }; toast('Đăng ký thành công'); show('#modal', false); }; };
-let sel = { sex: null, he: null };
-for (const o of document.querySelectorAll('#cnew .opt')) o.onclick = () => { const k = o.dataset.sex != null ? 'sex' : 'he'; sel[k] = +o.dataset[k]; for (const x of document.querySelectorAll(`#cnew [data-${k}]`)) x.classList.toggle('on', x === o); };
-$('#cnGo').onclick = () => { const n = $('#cnName').value.trim(); if (sel.sex == null || sel.he == null) return toast('Chọn giới tính và ngũ hành'); if (n.length < 3) return toast('Tên quá ngắn'); if (SV.names.has(n)) return toast('Tên nhân vật đã tồn tại');
-  SV.names.add(n); SV.users[me].chars.push({ name: n, he: sel.he, sex: sel.sex }); show('#cnew', false); drawCsel(); show('#csel', true); };
+// ===== màn chọn / tạo nhân vật như game thật (bản Soi 29/11) =====
+const HE_N = [['金', 'Kim'], ['木', 'Mộc'], ['水', 'Thủy'], ['火', 'Hỏa'], ['土', 'Thổ']];
+let cn = { se: 0, sx: 0 };
+function drawCnew() {   // đổi hệ → vẽ lại cả bảng, giới tính về Nam (như game)
+  $('#cnew').innerHTML = `<div class="cn-title">Tạo Nhân Vật</div><div class="cn-main"><div class="cn-ser" role="tablist">${HE_N.map(([c, n], i) => `<button type="button" role="tab" data-se="${i}" class="${cn.se === i ? 'on' : ''}"><i>${c}</i><span>${n}</span></button>`).join('')}</div>
+    <div class="cn-info v2p"><h3>Giới tính</h3><div class="cn-sex"><button type="button" data-sx="0" class="v2b sm ${cn.sx === 0 ? 'on' : ''}">Nam</button><button type="button" data-sx="1" class="v2b sm ${cn.sx === 1 ? 'on' : ''}">Nữ</button></div></div></div>
+    <div class="cn-bot v2p"><label class="cn-nm"><span>Tên Nhân Vật:</span><input id="ncName" maxlength="14" placeholder="Nhập tên nhân vật" value=""></label> <button type="button" class="v2b" id="ncGo">Xác Định</button><button type="button" class="v2b" id="ncBack">Hủy</button></div><div class="cn-warn" id="ncWarn"></div>`;
+  for (const b of document.querySelectorAll('#cnew [data-se]')) b.onclick = () => { cn = { se: +b.dataset.se, sx: 0 }; drawCnew(); };
+  for (const b of document.querySelectorAll('#cnew [data-sx]')) b.onclick = () => { cn.sx = +b.dataset.sx; for (const x of document.querySelectorAll('#cnew [data-sx]')) x.classList.toggle('on', x === b); };
+  $('#ncBack').onclick = () => { show('#cnew', false); drawCsel(); show('#csel', true); };
+  $('#ncGo').onclick = () => { const n = $('#ncName').value.trim(); const w = $('#ncWarn');
+    if (n.length < 3) return (w.textContent = 'Tên quá ngắn'); if (SV.names.has(n)) return (w.textContent = 'Tên nhân vật đã tồn tại');
+    SV.names.add(n); SV.users[me].chars.push({ name: n, he: cn.se, sex: cn.sx }); show('#cnew', false); drawCsel(); show('#csel', true); };
+}
+function drawCsel() { const a = SV.users[me];
+  $('#csel').innerHTML = `<div class="cs-title">Chọn Nhân Vật</div><div class="cs-row">${a.chars.length ? a.chars.map((c, i) => `<div class="cs-slot v2p ${i ? '' : 'on'}" data-i="${i}"><div class="cs-nm">${c.name}</div><div class="cs-lv">Cấp 1</div></div>`).join('') : '<div class="cs-slot v2p empty on" data-i="0"><div class="cs-em">＋</div><div class="cs-nm">Chưa có nhân vật</div><div class="cs-lv">Bấm <b>Tạo Nhân Vật</b> để bắt đầu</div></div>'}</div>
+    <div class="cs-panel"><div class="cs-bar"><button class="v2b" id="csNew">Tạo Nhân Vật</button><button class="v2b" id="csGo" ${a.chars.length ? '' : 'disabled'}>Xác Định</button><button class="v2b" id="csOut">Hủy</button></div></div>`;
+  $('#csNew').onclick = () => { cn = { se: 0, sx: 0 }; drawCnew(); show('#csel', false); show('#cnew', true); };
+  if (a.chars.length) $('#csGo').onclick = () => { show('#csel', false); $('#heroName').textContent = a.chars[0].name; $('#stageLbl').textContent = 'Tương Dương'; window.H5.st.char = CH; };
+}
 // ===== nhân vật + Kỳ Trân Các + túi đồ =====
 const ITEMS = {}; const CH = window.CH = { name: 'x', lvl: 100, buf: {}, bag: [], he: 'hoa', fac: 'vo', attr: { suc: 10, than: 10, sinh: 10, noi: 10 }, tn: 0, kn: 0,
   sk: { 'Tàn Dương Như Huyết': 1, 'Liệt Hỏa Tình Thiên': 0, 'Vân Long Kích': 0 } };

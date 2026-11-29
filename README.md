@@ -1,4 +1,4 @@
-# Võ Lâm Lười Android 1.3.0
+# Võ Lâm Lười Android 1.3.1
 
 App Android chạy game https://volamidle.pages.dev trong nhiều ô (WebView), dùng lại phần chạy trong game của **LuoiSpeed V1.0 (V11.20.1)**, thêm:
 

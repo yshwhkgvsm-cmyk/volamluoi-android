@@ -77,31 +77,40 @@ async function dangKy(user, pass) {
 const HE = { hoa: /^(hệ\s*)?(hỏa|hoả)(\s*hệ)?$|^(hỏa|hoả)\b/, kim: /^(hệ\s*)?kim$/, moc: /^(hệ\s*)?mộc$/, thuy: /^(hệ\s*)?(thủy|thuỷ)$/, tho: /^(hệ\s*)?thổ$/ };
 const HE_ATTR = { hoa: /^(hoa|hỏa|hoả|fire|huo|3)$/, kim: /^(kim|metal|0)$/, moc: /^(moc|mộc|wood|1)$/, thuy: /^(thuy|thủy|water|2)$/, tho: /^(tho|thổ|earth|4)$/ };
 const SEX = { nu: /^(nữ|nu|nữ giới|female|♀)$/, nam: /^(nam|nam giới|male|♂)$/ };
+// Màn tạo nhân vật của game (đối chiếu bản Soi 29/11): hệ = #cnew .cn-ser [data-se] (0 Kim · 1 Mộc · 2 Thủy · 3 Hỏa · 4 Thổ),
+// giới tính = [data-sx] (0 Nam · 1 Nữ), tên = #ncName (tối đa 14), nút Xác Định = #ncGo, lỗi hiện ở #ncWarn. Đổi hệ → game vẽ lại bảng → chọn hệ TRƯỚC rồi mới chọn giới tính.
+const SE = { kim: 0, moc: 1, thuy: 2, hoa: 3, tho: 4 };
+const warnTxt = () => txt($('#ncWarn'));
 async function taoNv(o) {
-  const box = await until(() => vis($('#cnew')) && $('#cnew'), 15000); if (!box) return { ok: false, why: 'không thấy màn tạo nhân vật' };
-  const he = o.he || 'hoa', sex = o.sex || 'nu';
-  let eHe = leafByText(box, HE[he]) || byAttr(box, HE_ATTR[he]);
-  let eSex = leafByText(box, SEX[sex], 10) || byAttr(box, /^(nu|nữ|female|f)$/);
-  const miss = [];
-  if (pick(eSex)) await sleep(500); else miss.push('Nữ');
-  if (pick(eHe)) await sleep(500); else miss.push('hệ Hỏa');
-  if (miss.length) return { ok: false, why: 'không thấy nút chọn ' + miss.join(' + '), soi: soi('tao-nv: không thấy ' + miss.join(', ')) };
-  const chk = { he: looksOn(eHe), sex: looksOn(eSex) };
-  let name = String(o.ten || '').trim();
+  const box0 = await until(() => vis($('#cnew')) && $('#cnew'), 15000); if (!box0) return { ok: false, why: 'không thấy màn tạo nhân vật' };
+  const he = o.he || 'hoa', sex = o.sex === 'nam' ? 0 : 1, box = () => $('#cnew') || box0;
+  const pickOn = async (sel, fallback) => {   // bấm tới khi nút có lớp "on" (tìm lại mỗi lần vì game vẽ lại)
+    for (let k = 0; k < 4; k++) { const e = box().querySelector(sel) || (fallback && fallback()); if (!e) return false; if (looksOn(e)) return true; e.click(); await sleep(500); const e2 = box().querySelector(sel) || (fallback && fallback()); if (e2 && looksOn(e2)) return true; }
+    return false;
+  };
+  const okHe = await pickOn(`[data-se="${SE[he]}"]`, () => leafByText(box(), new RegExp('(^|\\s)(' + { kim: 'kim', moc: 'mộc', thuy: 'thủy|thuỷ', hoa: 'hỏa|hoả', tho: 'thổ' }[he] + ')$'), 12));
+  const okSex = await pickOn(`[data-sx="${sex}"]`, () => leafByText(box(), sex ? SEX.nu : SEX.nam, 10));
+  if (!okHe || !okSex) return { ok: false, why: 'không chọn được ' + [!okHe && 'hệ', !okSex && 'giới tính'].filter(Boolean).join(' + '), soi: soi('tao-nv: không chọn được hệ / giới tính') };
+  let name = String(o.ten || '').trim().slice(0, 14);
   for (let tries = 0; tries < 4; tries++) {
-    const inp = $$('input:not([type]), input[type=text]', box).filter(vis)[0];
-    if (inp && name) { setVal(inp, name); await sleep(300); }
-    else if (inp && !inp.value) return { ok: false, why: 'chưa có tên nhân vật', soi: soi('tao-nv: thiếu tên') };
-    const go = leafByText(box, /^(tạo|tạo nhân vật|xác nhận|bắt đầu|vào game|hoàn tất|ok)$/i, 16) || leafByText(box, /tạo/i, 16);
-    if (!go) return { ok: false, why: 'không thấy nút Tạo nhân vật', soi: soi('tao-nv: không thấy nút Tạo') };
-    const t0 = toastTxt(); go.click();
-    const r = await until(() => !vis(box) ? 'xong' : (toastTxt() && toastTxt() !== t0 ? toastTxt() : null), 10000, 250);
-    if (r === 'xong') return { ok: true, ten: name, chk };
-    const ab = $('#askBox'); if (ab) { const y = ab.querySelector('[data-a="1"]'); if (y) { y.click(); await sleep(1500); if (!vis(box)) return { ok: true, ten: name, chk }; } }
-    if (r && /tên/.test(norm(r)) && /tồn tại|trùng|đã có|đã được dùng/.test(norm(r))) { name = (name || 'Hoa').slice(0, 10) + String.fromCharCode(97 + Math.random() * 26 | 0, 97 + Math.random() * 26 | 0); log(`tên trùng → thử "${name}"`); continue; }
-    return { ok: false, why: 'game báo: ' + (r || '(không đổi màn)'), soi: soi('tao-nv: lỗi sau khi bấm Tạo') };
+    const inp = $('#ncName') || $$('input:not([type]), input[type=text]', box()).filter(vis)[0];
+    if (!inp) return { ok: false, why: 'không thấy ô tên nhân vật', soi: soi('tao-nv: không thấy ô tên') };
+    if (!name) return { ok: false, why: 'chưa có tên nhân vật' };
+    setVal(inp, name); await sleep(300);
+    // chọn lại nếu game reset sau khi gõ tên
+    await pickOn(`[data-se="${SE[he]}"]`); await pickOn(`[data-sx="${sex}"]`);
+    const go = $('#ncGo') || leafByText(box(), /^(xác định|xác nhận|tạo|tạo nhân vật|hoàn tất|ok)$/i, 16);
+    if (!go) return { ok: false, why: 'không thấy nút Xác Định', soi: soi('tao-nv: không thấy nút Xác Định') };
+    const t0 = toastTxt(), w0 = warnTxt(); go.click();
+    const r = await until(() => !vis($('#cnew')) ? 'xong' : (warnTxt() && warnTxt() !== w0 ? warnTxt() : (toastTxt() && toastTxt() !== t0 ? toastTxt() : null)), 10000, 250);
+    if (r === 'xong') return { ok: true, ten: name };
+    const ab = $('#askBox'); if (ab) { const y = ab.querySelector('[data-a="1"]'); if (y) { y.click(); await sleep(1500); if (!vis($('#cnew'))) return { ok: true, ten: name }; } }
+    const m = norm(r || warnTxt());
+    if (/tên|name/.test(m) && /tồn tại|trùng|đã có|đã được|được dùng|sử dụng/.test(m)) { name = (name.slice(0, 11) || 'Hoa') + String.fromCharCode(97 + Math.random() * 26 | 0, 97 + Math.random() * 26 | 0); log(`tên trùng → thử "${name}"`); continue; }
+    if (/ký tự|kí tự|độ dài|quá ngắn|quá dài|không hợp lệ/.test(m)) { name = (name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'HoaNu') + (10 + Math.random() * 89 | 0); log(`tên không hợp lệ (${r}) → thử "${name}"`); continue; }
+    return { ok: false, why: 'bấm Xác Định nhưng chưa tạo được — game báo: ' + (r || '(không có)'), soi: soi('tao-nv: lỗi sau khi bấm Xác Định') };
   }
-  return { ok: false, why: 'trùng tên 4 lần' };
+  return { ok: false, why: 'tên bị trùng / không hợp lệ 4 lần' };
 }
 
 // ---------- màn CHỌN nhân vật còn trống (acc mới) → bấm "Tạo nhân vật" để mở #cnew ----------
@@ -120,7 +129,7 @@ function legacyEmpty() {
 }
 async function moManTao() {
   const root = cselEmpty() || legacyEmpty(); if (!root) return false;
-  const b = leafByText(root, /^(\+|＋|tạo nhân vật|tạo mới|tạo|tạo nv)$/i, 16) || leafByText(root, /tạo\s*nhân\s*vật/i, 24)
+  const b = $('#csNew') || leafByText(root, /^(tạo nhân vật|tạo mới|tạo|tạo nv)$/i, 16) || leafByText(root, /^(\+|＋)$/i, 4) || leafByText(root, /tạo\s*nhân\s*vật/i, 24)
     || $$('.cs-slot', root).find(sl => NO_CHAR.test(norm(txt(sl))) || !txt(sl));
   if (!b) return 'không thấy nút Tạo nhân vật ở màn chọn nhân vật';
   b.click(); await sleep(1200);
