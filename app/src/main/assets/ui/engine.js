@@ -9,7 +9,7 @@
     ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
     phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
     tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [],
-    ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
+    ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
     cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca' });                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
   const FAC = { kim: ['Thiếu Lâm', 'Thiên Vương'], moc: ['Đường Môn', 'Ngũ Độc'], thuy: ['Nga My', 'Thúy Yên'], hoa: ['Thiên Nhẫn', 'Cái Bang'], tho: ['Côn Lôn', 'Võ Đang'] };
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
@@ -181,7 +181,17 @@
           run.batches = Math.ceil(list.length / N);
           // đổi IP lúc mọi ô đã đóng; trả false nếu phải dừng
           const doiIp = async (lyDo) => {
-            const r = await ipForBatch(run.ipSw | 0, badProxy); run.ipSw = (run.ipSw | 0) + 1; if (stopped()) return false;
+            const ipCu = run.ip;
+            let r = await ipForBatch(run.ipSw | 0, badProxy); run.ipSw = (run.ipSw | 0) + 1; if (stopped()) return false;
+            if (r.ok && cfg.ipMode === 'gate' && ipCu && r.ip === ipCu) r = { ok: false, why: `IP không đổi (vẫn ${r.ip})` };
+            // VPN Gate: phải ra IP MỚI mới chạy tiếp → lỗi thì chờ 1 phút thử lại (không mở acc bằng IP cũ)
+            for (let k = 1; !r.ok && cfg.ipMode === 'gate' && cfg.ipHet !== 'that' && k <= Math.max(0, cfg.gateRetry | 0); k++) {
+              log(`⏳ đổi VPN Gate chưa được (${r.why}) → chờ 1 phút thử lại (${k}/${cfg.gateRetry})`); emit();
+              for (let t = 0; t < 60 && !stopped(); t++) await sleep(1000);
+              if (stopped()) return false;
+              r = await ipForBatch(run.ipSw | 0, badProxy); if (stopped()) return false;
+              if (r.ok && ipCu && r.ip === ipCu) r = { ok: false, why: `IP không đổi (vẫn ${r.ip})` };
+            }
             if (r.ok) { log(`🌐 ${lyDo}: ${r.p.vpn ? 'VPN' : 'proxy'} ${r.idx + 1} (${r.p.label}) → IP ${r.ip}`); return true; }
             if (cfg.ipHet === 'that') { const d = await setIp(null); run.ip = d.ip || ''; run.proxy = 'IP thật'; log(`⚠ ${r.why} → chạy bằng IP thật ${d.ip || ''}`); return true; }
             log(`❌ ${r.why} → dừng (Cài đặt › Đổi IP: chọn "chạy bằng IP thật" nếu muốn chạy tiếp)`); run.stopReq = true; return false;

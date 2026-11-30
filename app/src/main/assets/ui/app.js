@@ -41,7 +41,7 @@
 
   // ---- tab ----
   for (const b of $$('nav button')) b.onclick = () => { for (const x of $$('nav button')) x.classList.toggle('on', x === b); for (const s of $$('section')) s.classList.toggle('on', s.id === b.dataset.t); render(true); };
-  if (call('platform') !== 'windows') { const g = document.querySelector('#cIpMode option[value=gate]'); if (g) g.remove(); }
+  if (typeof H.gateInfo !== 'function') { const g = document.querySelector('#cIpMode option[value=gate]'); if (g) g.remove(); const b = $('#preTao3'); if (b) b.remove(); }
   if (call('platform') === 'windows') { document.title = 'Võ Lâm Lười Windows'; $('#plat').textContent = 'Windows VPS'; const t = $('#pinTip'); if (t) t.textContent = 'Trên VPS: tắt chế độ ngủ của Windows; thu nhỏ cửa sổ vẫn chạy. Đổi VPN cần OpenVPN (có OpenVPN GUI) — mở app bằng Run as administrator để app tự chạy openvpn.exe.'; }
   if (call('multiProfile') === 'false') $('#warn').innerHTML = '<div class="banner">⚠ WebView của máy chưa hỗ trợ nhiều hồ sơ — không chạy được nhiều acc cùng lúc. Hãy cập nhật <b>Android System WebView</b> / Chrome trên CH Play.</div>';
 
@@ -103,6 +103,11 @@
   bind('#cHe', 'he', el => el.value); bind('#cSex', 'sex', el => el.value); bind('#cTen', 'tenKieu', el => el.value); bind('#cTenTien', 'tenTien', el => el.value.trim());
   // ---- chế độ chạy ----
   for (const r of $$('input[name=cheDo]')) r.onchange = () => { eng.setCfg({ cheDo: r.value }); render(true); };
+  $('#preTao3').onclick = async () => {
+    if (!(await hoi('Đặt: Chỉ đăng ký nhanh (tạo nhân vật), nhóm 3 acc, đổi VPN Gate ngay khi bắt đầu và sau mỗi 3 acc — đổi ra IP mới mới chạy tiếp 3 acc khác?'))) return;
+    eng.setCfg({ cheDo: 'dang-ky', dkUyThac: false, nhom: 3, ip: true, ipMode: 'gate', vpnN: 3, vpnStart: true, ipLoi: true, ipHet: 'dung', dangKy: true, taoNv: true });
+    render(true); toast('Đã đặt: tạo 3 acc → đổi IP mới → 3 acc tiếp');
+  };
   $('#cDkUt').onchange = e => eng.setCfg({ dkUyThac: e.target.checked });
   $('#cLoc').onchange = e => eng.setCfg({ locAcc: e.target.value });
   // ---- OpenVPN ----
@@ -133,7 +138,7 @@
     const c = S.cfg, gate = c.ipMode === 'gate', vpn = c.ipMode === 'vpn';
     $('#vpnCommon').style.display = vpn || gate ? '' : 'none'; $('#gateBox').style.display = gate ? '' : 'none';
     if (document.activeElement !== $('#cGateCc')) $('#cGateCc').value = c.gateCc || 'VN,JP,KR,TH';
-    if (gate) { let inf = null; try { inf = JSON.parse(call('gateInfo') || 'null'); } catch { } $('#vpnInfo').innerHTML = !inf ? '<span class="bad">⚠ VPN Gate hiện chỉ có ở bản Windows</span>' : inf.ok ? `✓ ${E(inf.msg)}` : `<span class="bad">⚠ ${E(inf.why || inf.msg)}</span>`; }
+    if (gate) { let inf = null; try { inf = JSON.parse(call('gateInfo') || 'null'); } catch { } $('#vpnInfo').innerHTML = !inf ? '<span class="bad">⚠ app chưa hỗ trợ VPN Gate</span>' : inf.ok ? `✓ ${E(inf.msg)}` : `<span class="bad">⚠ ${E(inf.why || inf.msg)}</span>`; }
     $('#cIpMode').value = c.ipMode || 'proxy'; $('#cIpLoi').checked = c.ipLoi !== false; $('#cVpnStart').checked = c.vpnStart !== false;
     if (document.activeElement !== $('#cVpnN')) $('#cVpnN').value = c.vpnN || 3;
     $('#vpnBox').style.display = vpn ? '' : 'none'; $('#proxyBox').style.display = vpn || gate ? 'none' : '';

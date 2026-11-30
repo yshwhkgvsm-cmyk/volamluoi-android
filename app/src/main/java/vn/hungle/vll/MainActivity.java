@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         ui.addJavascriptInterface(new HostBridge(), "VLLHost");
         ui.loadUrl("https://appassets.androidplatform.net/assets/ui/index.html");
 
+        selfTest(getIntent());
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
     }
@@ -183,8 +184,64 @@ public class MainActivity extends Activity {
         main.post(() -> ui.evaluateJavascript("window.vllOnSlot&&vllOnSlot(" + i + "," + JSONObject.quote(ev) + ")", null));
     }
 
+    @Override
+    protected void onNewIntent(Intent it) { super.onNewIntent(it); selfTest(it); }
+
+    /** Chỉ bản debug (máy ảo kiểm thử): am start ... --ei vllGateTest 6 → đổi VPN Gate 6 lần, ghi logcat "VLLTEST". */
+    void selfTest(Intent it) {
+        if (it == null || (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+        final int n = it.getIntExtra("vllGateTest", 0);
+        if (n <= 0) return;
+        String ccs = it.getStringExtra("vllGateCc");
+        final java.util.List<String> cc = new java.util.ArrayList<>();
+        for (String c : (ccs == null ? "JP,KR,VN,TH" : ccs).split(",")) if (c.trim().length() == 2) cc.add(c.trim().toUpperCase());
+        final int[] k = {0, 0};
+        final java.util.Set<String> ips = new java.util.HashSet<>();
+        final String[] goc = {""};
+        android.util.Log.i("VLLTEST", "bắt đầu: " + n + " lần đổi VPN Gate, nước " + cc);
+        ProxyMan.check(null, g -> {
+            try { goc[0] = new JSONObject(g).optString("ip", ""); } catch (Exception ignored) { }
+            android.util.Log.i("VLLTEST", "IP gốc: " + goc[0]);
+            main.post(new Runnable() { public void run() {
+                final Runnable self = this;
+                if (k[0] >= n) {
+                    gate().off(r -> {
+                        String back = ""; try { back = new JSONObject(r).optString("ip", ""); } catch (Exception ignored) { }
+                        android.util.Log.i("VLLTEST", "ngắt VPN → IP " + back + (back.equals(goc[0]) ? " (về IP gốc)" : " (KHÁC IP gốc)"));
+                        android.util.Log.i("VLLTEST", "KẾT QUẢ: " + k[1] + "/" + n + " lần đổi ra IP mới · " + (back.equals(goc[0]) ? "VE_GOC" : "KHONG_VE_GOC") + " · XONG");
+                    });
+                    return;
+                }
+                k[0]++;
+                final long t0 = System.currentTimeMillis();
+                gate().next(cc, 12, r -> {
+                    long sec = (System.currentTimeMillis() - t0) / 1000;
+                    try {
+                        JSONObject o = new JSONObject(r);
+                        if (o.optBoolean("ok")) {
+                            String ip = o.optString("ip"); boolean fresh = !ips.contains(ip) && !ip.equals(goc[0]); ips.add(ip); if (fresh) k[1]++;
+                            android.util.Log.i("VLLTEST", "lần " + k[0] + ": OK " + o.optString("before") + " -> " + ip + " (" + o.optString("cc") + " " + o.optString("server") + ", " + sec + "s, thử " + (o.optJSONArray("tries") == null ? 1 : o.optJSONArray("tries").length() + 1) + " máy)" + (fresh ? "" : " TRUNG_IP"));
+                        } else android.util.Log.i("VLLTEST", "lần " + k[0] + ": LOI " + o.optString("why") + " (" + sec + "s) " + o.optString("tries", ""));
+                        org.json.JSONArray tr = o.optJSONArray("tries");
+                        if (tr != null) for (int q = 0; q < tr.length(); q++) android.util.Log.i("VLLTEST", "   x " + tr.optString(q));
+                    } catch (Exception e) { android.util.Log.i("VLLTEST", "lần " + k[0] + ": lỗi đọc kết quả " + r); }
+                    main.postDelayed(self, 3000);
+                });
+            }});
+        });
+    }
+
     OpenVpnMan vpn;
     OpenVpnMan vpn() { if (vpn == null) vpn = new OpenVpnMan(this); return vpn; }
+    GateMan gate;
+    GateMan gate() { if (gate == null) gate = new GateMan(this, vpn()); return gate; }
+    static java.util.List<String> ccList(JSONObject o) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        org.json.JSONArray a = o == null ? null : o.optJSONArray("cc");
+        if (a != null) for (int k = 0; k < a.length(); k++) { String c = a.optString(k, "").toUpperCase(); if (c.matches("[A-Z]{2}")) l.add(c); }
+        if (l.isEmpty()) { l.add("VN"); l.add("JP"); l.add("KR"); l.add("TH"); }
+        return l;
+    }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
@@ -257,6 +314,8 @@ public class MainActivity extends Activity {
         }
         // ---- OpenVPN (app "OpenVPN for Android") ----
         @JavascriptInterface public String vpnInfo() { return vpn().info(); }
+        @JavascriptInterface public String gateInfo() { return gate().info(); }
+        @JavascriptInterface public String platform() { return "android"; }
         @JavascriptInterface public void vpnList(final String id, final String ignored) { main.post(() -> vpn().list(r -> proxyDone(id, r))); }
         /** json {user,pass}: mở trình chọn tệp .ovpn (chọn nhiều), thêm vào app OpenVPN. */
         @JavascriptInterface public void vpnImport(final String id, final String json) {
@@ -269,9 +328,11 @@ public class MainActivity extends Activity {
         /** json {id,name} → nối cấu hình đó; "null" → ngắt. Xong gọi vllOnProxy(id, {ok, ip | why}). */
         @JavascriptInterface public void vpnSet(final String id, final String json) {
             main.post(() -> {
-                String uid = null, nm = null;
-                try { if (json != null && !"null".equals(json)) { JSONObject o = new JSONObject(json); uid = o.optString("id", null); nm = o.optString("name", null); } } catch (Exception ignored) { }
+                String uid = null, nm = null; JSONObject o = null;
+                try { if (json != null && !"null".equals(json)) { o = new JSONObject(json); uid = o.optString("id", null); nm = o.optString("name", null); } } catch (Exception ignored) { }
                 if (ProxyMan.cur != null) ProxyMan.apply(MainActivity.this, null, r -> { });
+                if (o != null && o.optBoolean("gate")) { gate().next(ccList(o), 12, r -> proxyDone(id, r)); return; }   // VPN Gate: tự lấy máy chủ mới
+                if (uid == null && gate != null && gate.on()) { gate.off(r -> proxyDone(id, r)); return; }
                 vpn().set(uid, nm, r -> proxyDone(id, r));
             });
         }

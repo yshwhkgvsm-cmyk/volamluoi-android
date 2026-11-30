@@ -142,6 +142,17 @@ function fakeHost(behave) {
   ok(gCalls[0] === 'gate:JPKR' && vOrder[1].startsWith('open:'), 'VPN Gate: đổi ngay khi bắt đầu, gửi nước ưu tiên JP,KR: ' + gCalls.slice(0, 3).join(' '));
   ok(gCalls.filter(x => x.startsWith('gate')).length === 4 && gCalls[gCalls.length - 1] === 'ngắt', `12 acc, mỗi 3 acc đổi → 4 lần gọi VPN Gate (1 lần lỗi → chạy IP thật nhóm đó), xong ngắt: ${gCalls.join(' ')}`);
   ok(E.state().logs.some(l => /VPN Gate JP 1\.2\.3\.1 qua OpenVPN\) → IP 219\.100\.37\.1/.test(l)) && E.state().logs.some(l => /VPN Gate: thử 12 máy chủ/.test(l)), 'nhật ký ghi máy chủ VPN Gate + IP, và lý do lỗi');
+  // ---- tạo 3 acc → đổi VPN Gate ra IP mới → 3 acc tiếp; đổi lỗi thì chờ 1 phút thử lại, không mở acc bằng IP cũ ----
+  gN = 0; gCalls.length = 0; vOrder.length = 0;
+  H.vpn = v => { if (!v) { vOrder.push('vpn:ngắt'); return { ok: true, ip: '45.45.45.45' }; } gN++; const r = gN === 3 || gN === 4 ? { ok: false, why: 'thử 12 máy chủ VPN Gate đều lỗi' } : gN === 5 ? { ok: true, ip: '219.100.37.2', cc: 'JP', server: 'x', via: 'OpenVPN' } : { ok: true, ip: '219.100.37.' + gN, cc: 'JP', server: 's' + gN, via: 'OpenVPN' }; vOrder.push('vpn:' + (r.ok ? r.ip : 'lỗi')); return r; };
+  E.state().accs.forEach(a => E.setAcc(a.id, { reg: 'can' })); E.resetToday();
+  E.setCfg({ cheDo: 'dang-ky', dkUyThac: false, nhom: 3, ip: true, ipMode: 'gate', vpnN: 3, vpnStart: true, ipLoi: true, ipHet: 'dung', gateRetry: 5 });
+  const tg0 = clock; E.start(); while (E.state().run.on) await sleep(1000);
+  const seq = vOrder.map(x => x.startsWith('open:') ? 'o' : x === 'vpn:lỗi' ? 'x' : x === 'vpn:ngắt' ? 'n' : 'V').join('');
+  ok(/^Vooo/.test(seq) && seq.replace(/x/g, '').match(/Vooo/g).length === 4, 'mỗi 3 acc mới đổi IP 1 lần, đổi xong mới mở 3 acc tiếp: ' + seq);
+  ok(/oxxVVooo/.test(seq) && E.state().logs.filter(l => /chờ 1 phút thử lại/.test(l)).length === 3, 'đổi lỗi 2 lần + ra IP trùng IP cũ 1 lần → chờ 1 phút thử lại, KHÔNG mở acc nào bằng IP cũ');
+  ok(E.state().logs.some(l => /IP không đổi \(vẫn 219\.100\.37\.2\)/.test(l)), 'IP mới trùng IP vừa dùng → không tính là đổi được');
+  E.setCfg({ cheDo: 'day-du' });
   E.setCfg({ ip: false, ipMode: 'proxy' }); H.open = open1;
   // ---- chế độ chạy + lọc acc ----
   const A = E.state().accs; A.forEach((a, k) => E.setAcc(a.id, { reg: k < 4 ? 'can' : 'ok' }));

@@ -32,6 +32,7 @@ final class OpenVpnMan {
     static final String PKG = "de.blinkt.openvpn";
     static final int REQ_API = 7101, REQ_VPN = 7102, REQ_FILE = 7103;
     static final long CONNECT_MS = 75000, DISCONNECT_MS = 8000;
+    long connectMs = CONNECT_MS;   // VPN Gate rút ngắn (máy tình nguyện lỗi thì bỏ nhanh)
 
     interface Done extends ProxyMan.Done { }
     private interface Job { void run(IOpenVPNAPIService s) throws Exception; }
@@ -242,9 +243,26 @@ final class OpenVpnMan {
                 try { started[0] = true; s.startProfile(uuid); }
                 catch (Exception e) { end.done(ProxyMan.err("không nối được: " + e.getMessage())); }
             }, "NOPROCESS".equals(state) ? 0 : 1500);
-            act.main.postDelayed(() -> end.done(ProxyMan.err((name == null ? "VPN" : name) + ": quá " + (CONNECT_MS / 1000) + " giây chưa nối được (" + state + ")")), CONNECT_MS);
+            final long ms = connectMs;
+            act.main.postDelayed(() -> end.done(ProxyMan.err((name == null ? "VPN" : name) + ": quá " + (ms / 1000) + " giây chưa nối được (" + state + ")")), ms);
         }, d);
     }
+
+    /** Thêm cấu hình tạm (VPN Gate) vào app OpenVPN → trả uuid qua d: {ok, id} */
+    void addTemp(final String name, final String cfg, final Done d) {
+        with(s -> {
+            APIVpnProfile p = s.addNewVPNProfile(name, false, cfg);
+            JSONObject r = new JSONObject();
+            if (p == null || p.mUUID == null) { r.put("ok", false); r.put("why", "OpenVPN không nhận cấu hình"); }
+            else { r.put("ok", true); r.put("id", p.mUUID); }
+            d.done(r.toString());
+        }, d);
+    }
+    void remove(final String uuid) {
+        if (uuid == null || uuid.isEmpty()) return;
+        with(s -> s.removeProfile(uuid), j -> { });
+    }
+    String state() { return state; }
 
     void release() {
         try { if (svc != null) { svc.unregisterStatusCallback(cb); act.unbindService(conn); } } catch (Exception ignored) { }

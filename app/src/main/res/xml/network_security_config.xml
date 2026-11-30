@@ -6,5 +6,7 @@
         <domain includeSubdomains="false">api.ipify.org</domain>
         <domain includeSubdomains="false">ipv4.icanhazip.com</domain>
         <domain includeSubdomains="false">ifconfig.me</domain>
+        <!-- danh sách máy chủ VPN Gate (chỉ có http) -->
+        <domain includeSubdomains="false">www.vpngate.net</domain>
     </domain-config>
 </network-security-config>

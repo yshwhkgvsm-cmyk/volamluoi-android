@@ -1,0 +1,55 @@
+# Thử THẬT VPN Gate trên máy ảo Android (OpenVPN for Android từ F-Droid): ≥ 5 lần đổi ra IP mới mới đạt.
+name: Thu VPN Gate Android
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/src/main/java/**'
+      - 'tools/test/emu-gate.sh'
+      - '.github/workflows/vpngate-android.yml'
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build bản debug
+        run: |
+          node tools/bundle.js
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      - name: Tải OpenVPN for Android (F-Droid)
+        run: |
+          curl -s https://f-droid.org/api/v1/packages/de.blinkt.openvpn | tee pk.json
+          for c in $(python3 -c "import json;d=json.load(open('pk.json'));print(' '.join(str(p['versionCode']) for p in d['packages']))"); do
+            curl -sfL -o ovpn.apk "https://f-droid.org/repo/de.blinkt.openvpn_$c.apk" && unzip -l ovpn.apk | grep -q "lib/x86_64" && { echo "dùng bản $c"; break; }
+          done
+          ls -l ovpn.apk
+      - name: Bật KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Máy ảo Android → đổi VPN Gate 6 lần
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/test/emu-gate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vpngate-android
+          path: |
+            vll-emu.txt
+            vll-emu-full.txt
