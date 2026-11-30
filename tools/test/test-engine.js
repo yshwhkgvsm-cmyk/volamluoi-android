@@ -161,6 +161,13 @@ function fakeHost(behave) {
   ok(us.join() === 'con1,con2,con3,con4', 'Chỉ đăng ký nhanh: chỉ mở 4 acc chưa đăng ký: ' + us.join());
   ok(!H.opened.some(o => /tải lại/.test(o[1])) && !H.sent.some(x => x[1] === 'ui:cmd'), 'không tick ủy thác → đăng ký xong đóng luôn (không đăng nhập, không ủy thác)');
   ok(E.state().accs.filter(a => a.reg === 'ok').length === 12, 'cả 4 acc thành "đã đăng ký"');
+  // lỗi thật (bản Soi kimhung159–164): chỉ đăng ký + tick tạo nhân vật → đóng ô ngay sau đăng ký, NV chưa tạo
+  A.forEach((a, k) => E.setAcc(a.id, { reg: k < 2 ? 'can' : 'ok', char: k < 4 ? '' : 'ok' }));
+  E.resetToday(); H.opened.length = 0; H.sent.length = 0; E.setCfg({ cheDo: 'dang-ky', dkUyThac: false, taoNv: true, nhom: 4 }); E.start(); while (E.state().run.on) await sleep(1000);
+  us = [...new Set(H.opened.map(o => o[1].replace('(tải lại)', '')))].sort();
+  ok(us.join() === 'con1,con2,con3,con4', 'Chỉ đăng ký + tạo NV: chạy cả acc đã đăng ký nhưng CHƯA có nhân vật (con3, con4): ' + us.join());
+  ok(H.opened.filter(o => /tải lại/.test(o[1])).length === 2 && H.opened.filter(o => /tải lại/.test(o[1])).every(o => o[2].android.taoNv && o[2].autoLogin), 'acc mới: đăng ký xong → đăng nhập lại để tạo nhân vật (không đóng ô ngay)');
+  ok(E.state().accs.slice(0, 4).every(a => a.char === 'ok') && !H.sent.some(x => x[1] === 'ui:cmd') && E.state().logs.filter(l => /đã tạo nhân vật/.test(l)).length === 4, 'tạo xong nhân vật, vào game → đóng ô (không ủy thác, không chơi)');
   A.forEach((a, k) => E.setAcc(a.id, { reg: k < 4 ? 'can' : 'ok' }));
   E.resetToday(); H.opened.length = 0; H.sent.length = 0; E.setCfg({ dkUyThac: true, phut: 60 }); const tq = clock; E.start(); while (E.state().run.on) await sleep(1000);
   ok(H.opened.filter(o => /tải lại/.test(o[1])).length === 4 && H.sent.filter(x => x[1] === 'ui:cmd' && x[2][0] === 'delegate').length === 4, 'Chỉ đăng ký + ủy thác: đăng ký → đăng nhập → ủy thác ngay cả 4 acc');

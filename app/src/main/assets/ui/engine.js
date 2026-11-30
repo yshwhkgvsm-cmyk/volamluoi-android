@@ -110,13 +110,14 @@
       const s = slots[i] = { acc, st: 'mở ô', msg: '', phase: '', status: {}, at: now() }; emit();
       const set = (st, msg) => { s.st = st; if (msg != null) s.msg = msg; emit(); };
       const chiDk = cfg.cheDo === 'dang-ky';
+      const canNv = !!cfg.taoNv && acc.char !== 'ok';   // chỉ đăng ký nhưng có tick tạo nhân vật → phải tạo xong NV mới đóng ô
       if ((cfg.dangKy || chiDk) && acc.reg !== 'ok') {
         set('đăng ký nhanh'); host.open(i, creds(acc, { dangKy: true, autoLogin: false }));
         const e = await waitMsg(i, m => m[0] === 'vll:event' && m[1] && m[1].type === 'reg' && m[1], T('reg', 120000)); chk();
         if (!e) throw new Error('đăng ký quá 2 phút');
         if (!e.ok) throw new Error('đăng ký: ' + e.why);
-        acc.reg = 'ok'; saveAccs(); log(`${acc.user}: ${e.exists ? 'tài khoản đã có sẵn' : 'đăng ký nhanh xong'}${chiDk && !cfg.dkUyThac ? '' : ' → đăng nhập'}`);
-        if (chiDk && !cfg.dkUyThac) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký
+        acc.reg = 'ok'; saveAccs(); log(`${acc.user}: ${e.exists ? 'tài khoản đã có sẵn' : 'đăng ký nhanh xong'}${chiDk && !cfg.dkUyThac && !canNv ? '' : canNv ? ' → đăng nhập, tạo nhân vật' : ' → đăng nhập'}`);
+        if (chiDk && !cfg.dkUyThac && !canNv) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký
         await sleep(T('afterReg', 1500)); chk();
         host.reload(i, creds(acc, { autoLogin: true }));
       } else host.open(i, creds(acc, { autoLogin: true }));
@@ -126,7 +127,8 @@
       chk();
       if (inGame && inGame.fail) throw new Error('tạo nhân vật: ' + inGame.fail.why);
       if (!inGame) throw new Error(`quá ${cfg.vaoGame} phút chưa vào game (${s.screen || s.phase || '?'})`);
-      if (acc.char !== 'ok') { acc.char = 'ok'; saveAccs(); }
+      if (acc.char !== 'ok') { acc.char = 'ok'; saveAccs(); if (canNv) log(`${acc.user}: ✅ đã tạo nhân vật, vào game`); }
+      if (chiDk && !cfg.dkUyThac) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký + tạo NV: xong là đóng
       host.send(i, 'lab:auto:cfg', [AUTO()]);
       if (!chiDk) {   // chế độ "chỉ đăng ký + ủy thác": bỏ quà / phát triển / thời gian chơi, ủy thác ngay
       {   // quà ngày luôn nhận; KNB + Hồng Bao theo tick
@@ -174,8 +176,8 @@
           run.round++;
           const today = vnDay(now());
           const loc = chiDk ? 'chua' : (cfg.locAcc || 'tatca');
-          const list = accs.filter(a => !a.off && (cfg.lap ? true : cyc.done[a.id] !== today) && (loc === 'chua' ? a.reg !== 'ok' : loc === 'da' ? a.reg === 'ok' : true));
-          if (!list.length) { log(loc === 'chua' ? 'không còn acc chưa đăng ký' : 'không còn acc nào cần chạy hôm nay'); break; }
+          const list = accs.filter(a => !a.off && (cfg.lap ? true : cyc.done[a.id] !== today) && (loc === 'chua' ? a.reg !== 'ok' || (chiDk && cfg.taoNv && a.char !== 'ok') : loc === 'da' ? a.reg === 'ok' : true));
+          if (!list.length) { log(loc === 'chua' ? (chiDk && cfg.taoNv ? 'không còn acc chưa đăng ký / chưa có nhân vật' : 'không còn acc chưa đăng ký') : 'không còn acc nào cần chạy hôm nay'); break; }
           const N = Math.max(3, Math.min(8, cfg.nhom | 0));
           const perIp = isVpn() ? Math.max(1, cfg.vpnN | 0) : N, ipStart = isVpn() ? cfg.vpnStart !== false : true;
           run.batches = Math.ceil(list.length / N);
