@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
         nav.addView(navBtn("◀ Bảng điều khiển", v -> show("ui")));
         nav.addView(navBtn("▦ Tất cả ô", v -> show("grid")));
         nav.addView(navBtn("Ô kế ▶", v -> nextSlot()));
+        nav.addView(navBtn("📷 Soi", v -> soiNow()));
         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
         nlp.bottomMargin = dp(14); nlp.rightMargin = dp(10);
         root.addView(nav, nlp);
@@ -158,6 +159,12 @@ public class MainActivity extends Activity {
         lp.leftMargin = dp(6);
         b.setLayoutParams(lp);
         return b;
+    }
+
+    /** Nút 📷 Soi: chụp giao diện ô đang xem (lưới: mọi ô đang mở) để gửi chỉnh app. */
+    void soiNow() {
+        int cur = mode.startsWith("slot:") ? parseInt(mode.substring(5), -1) : -1;
+        for (int i = 0; i < MAX_SLOTS; i++) if ((cur < 0 || i == cur) && slots[i].web != null) { final int k = i; ui.evaluateJavascript("window.vllSoi&&vllSoi(" + k + ")", null); }
     }
 
     /** Xem ô game kế tiếp đang mở (vòng lại ô đầu). */

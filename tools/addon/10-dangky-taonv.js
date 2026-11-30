@@ -31,6 +31,14 @@ function soi(why) {
   const seen = new Set();
   for (const e of $$('input, select, textarea, button, a, [role="button"], [data-a], [onclick], label').filter(vis)) { if (seen.has(e)) continue; seen.add(e); out.items.push(desc(e)); if (out.items.length >= 160) break; }
   for (const s of ['#cnew', '#csel', '#modal', '#ngStart', '.ngbox']) { const e = $(s); if (e && vis(e)) out.html[s] = e.outerHTML.replace(/\s+/g, ' ').slice(0, 7000); }
+  // bảng đang mở trong game (giao diện mới): khung quanh Tiềm năng / Điểm kỹ năng / Gia nhập phái / Trợ Thủ / cửa sổ #u20win
+  for (const [k, re] of [['tiem-nang', /^tiềm năng/i], ['ky-nang', /điểm kỹ năng|kỹ năng còn/i], ['phai', /gia nhập|vào phái|nhập phái|bái sư|môn phái/i], ['tro-thu', /^trợ thủ/i]]) {
+    let e = $$('button, span, div, td, label, h3, b').filter(vis).filter(x => { const t = String(x.innerText || '').replace(/\s+/g, ' ').trim(); return t && t.length <= 40 && re.test(t); }).pop();
+    for (let i = 0; e && i < 6 && String(e.innerText || '').length < 300 && e.parentElement && e.parentElement !== document.body; i++) e = e.parentElement;
+    if (e && e !== document.body) out.html['~' + k] = e.outerHTML.replace(/\s+/g, ' ').slice(0, 15000);
+  }
+  for (const s of ['#u20win', '.u20win', '#mBody']) { const e = $(s); if (e && vis(e) && e !== document.body && !out.html[s]) out.html[s] = e.outerHTML.replace(/\s+/g, ' ').slice(0, 15000); }
+  try { const S = window.H5 && window.H5.G && window.H5.G('S'); if (S) out.state = { fac: S.fac, sex: S.sex, lvl: S.lvl, attr: S.attr, attrPts: S.attrPts, skPts: S.skPts, sk: S.sk, main: S.main }; } catch {}
   if (!Object.keys(out.html).length) { const ov = $$('body > div').filter(vis).map(e => e.outerHTML.replace(/\s+/g, ' ').slice(0, 2500)); out.html.body = ov.slice(0, 4).join('\n'); }
   return out;
 }

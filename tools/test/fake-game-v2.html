@@ -1,0 +1,36 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Võ Lâm Idle (giả lập giao diện mới 11/2026)</title>
+<style>.hidden{display:none!important} .win{position:fixed;left:0;right:0;top:40px;bottom:60px;background:#222;color:#eee;overflow:auto} #modal{position:fixed;inset:0;background:#0008;z-index:100} button{min-width:20px} .cell{display:inline-block;width:60px;height:60px;border:1px solid #555;position:relative} .cell.on{border-color:gold} .cell .plus{position:absolute;right:0;bottom:0;background:red;color:#fff}</style></head><body>
+<!-- dựng theo bản Soi + ảnh chụp thật: hàng nút .vn-n21[data-n], hộp "Ủy thác hoàn tất" (#offOk), bảng Nhân vật có "Tiềm năng N" + nút +,
+     bảng Võ công dạng lưới biểu tượng có dấu + đỏ, chưa có phái thì Võ công hiện nút vào phái, Hệ thống → Trợ Thủ Kiếm Hiệp (#tTgd) -->
+<div id="hud"><span id="lv"></span><div id="toast"></div></div>
+<div id="nav"><button class="vn-n21" data-n="nv" data-vq="1"></button><button class="vn-n21" data-n="dc" data-vq="1"></button><button class="vn-n21" data-n="kn" data-vq="1"></button><button class="vn-n21" data-n="lr" data-vq="1"></button><button class="vn-n21" data-n="nvu" data-vq="1"></button><button class="vn-n21" data-n="hh" data-vq="1"></button><button class="vn-n21" data-n="doi" data-vq="1"></button><button class="vn-n21" data-n="bang" data-vq="1"></button><button class="vn-n21" data-n="ht" data-vq="1"></button></div>
+<div id="win" class="win hidden"><button id="u20wx">✕</button><div id="wBody"></div></div>
+<div id="modal" role="dialog"><div class="mbox"><button class="mx" id="mClose">✕</button><div id="mBody"><h3>🌙 Ủy thác hoàn tất</h3><p class="desc">Ủy thác 8 giờ 0 phút</p><div class="btnrow"><button class="btn" id="offOk">Nhận</button></div></div></div></div>
+<script>
+const $ = s => document.querySelector(s);
+const FAC_HE = { 'Thiếu Lâm': 'kim', 'Thiên Vương': 'kim', 'Đường Môn': 'moc', 'Ngũ Độc': 'moc', 'Nga My': 'thuy', 'Thúy Yên': 'thuy', 'Thiên Nhẫn': 'hoa', 'Cái Bang': 'hoa', 'Võ Đang': 'tho', 'Côn Lôn': 'tho' };
+const CH = window.CH = { lvl: 17, he: 'kim', sex: 0, fac: 'vo0', attr: { str: 35, dex: 25, vit: 25, eng: 15 }, tn: 5, kn: 3, tgd: false, titles: true,
+  sk: [{ id: 'k1', ten: 'Kim Cang Phục Ma', lv: 1, main: false }, { id: 'k2', ten: 'Hàng Long Bất Vũ', lv: 7, main: true }, { id: 'k3', ten: 'La Hán Trận', lv: 0, main: false }] };
+window.H5 = { st: {}, G: k => k === 'S' ? { fac: CH.fac, sex: CH.sex, lvl: CH.lvl, attr: { str: 0, dex: 0, vit: 0, eng: 0 }, sk: {} } : null };
+const toast = m => { $('#toast').textContent = m; };
+const blocked = () => !$('#modal').classList.contains('hidden');   // hộp ủy thác chặn bấm phía sau
+$('#offOk').onclick = () => $('#modal').classList.add('hidden');
+$('#mClose').onclick = () => $('#modal').classList.add('hidden');
+$('#u20wx').onclick = () => $('#win').classList.add('hidden');
+const open = html => { $('#wBody').innerHTML = html; $('#win').classList.remove('hidden'); };
+const N = { suc: ['Sức mạnh', 'str'], than: ['Thân pháp', 'dex'], sinh: ['Sinh khí', 'vit'], noi: ['Nội công', 'eng'] };
+function drawNv() { open(`<div>Thiếu Lâm phái · Cấp ${CH.lvl}</div><div class="tn"><span>Tiềm năng ${CH.tn}</span><button>Tẩy Tủy</button></div>` +
+  Object.entries(N).map(([k, [ten, a]]) => `<div class="row"><span>${ten}</span><b>${CH.attr[a]}</b><button class="pbtn" data-at="${a}">+</button></div>`).join(''));
+  for (const b of document.querySelectorAll('[data-at]')) b.onclick = () => { if (blocked() || CH.tn <= 0) return; CH.tn--; CH.attr[b.dataset.at]++; drawNv(); }; }
+function drawKn() {
+  if (/^vo/.test(CH.fac)) { open(`<div>Chưa có môn phái</div><button id="knVao">Gia nhập môn phái</button>`); $('#knVao').onclick = () => { if (blocked()) return;
+    open('<h3>Môn phái hệ ' + CH.he + '</h3>' + Object.keys(FAC_HE).map(f => `<div class="fac" data-f="${f}"><b>${f} phái</b><small>${f === 'Thiếu Lâm' ? 'Chỉ nhận nam' : 'Nam · Nữ'}</small></div>`).join('') + '<button id="mpGo">Gia nhập</button>');
+    let pick = ''; for (const e of document.querySelectorAll('.fac')) e.onclick = () => { pick = e.dataset.f; };
+    $('#mpGo').onclick = () => { if (!pick) return toast('Chọn phái'); if (FAC_HE[pick] !== CH.he) return toast('Không đúng hệ'); if (pick === 'Thiếu Lâm' && CH.sex !== 0) return toast('Chỉ nhận nam'); CH.fac = 'f_' + pick; toast('Gia nhập thành công'); $('#win').classList.add('hidden'); }; }; return; }
+  open(`<div class="tabs"><span>Cơ bản</span><span>Lv10</span><span>Lv20</span></div><div class="grid">` + CH.sk.map(s => `<div class="cell${s.main ? ' on' : ''}" ${CH.titles ? `title="${s.ten}"` : ''}><i class="ic"></i><em>${s.lv || ''}</em><span class="plus" data-sk="${s.id}">+</span></div>`).join('') + `</div><div class="ft"><button>Tẩy Tủy</button><span>Điểm kỹ năng còn: ${CH.kn}</span></div>`);
+  for (const b of document.querySelectorAll('[data-sk]')) b.onclick = () => { if (blocked() || CH.kn <= 0) return; CH.kn--; CH.sk.find(s => s.id === b.dataset.sk).lv++; drawKn(); }; }
+function drawHt() { open(`<button class="escb ut" id="smUt">Ủy Thác</button><button class="escb" id="smTt">Trợ Thủ Kiếm Hiệp</button><button class="escb out" id="smOut">Đăng Xuất</button>`);
+  $('#smTt').onclick = () => { open(`<h3>Trợ Thủ Kiếm Hiệp</h3><button data-tt="fight" class="on">⚔ Chiến đấu</button><button data-tt="pot">❤ Hồi phục</button><label class="tg"><input type="checkbox" id="tTgd" ${CH.tgd ? 'checked' : ''}><span>Tự mua Thẻ Giao Dịch</span></label>`);
+    $('#tTgd').onchange = e => { CH.tgd = e.target.checked; }; }; }
+for (const b of document.querySelectorAll('.vn-n21')) b.onclick = () => { if (blocked()) return; ({ nv: drawNv, kn: drawKn, ht: drawHt })[b.dataset.n]?.(); };
+</script></body></html>

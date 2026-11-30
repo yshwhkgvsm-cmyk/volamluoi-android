@@ -94,7 +94,10 @@
       if (r.lines && r.lines.length) log(`${acc.user}: ${r.lvl ? 'cấp ' + r.lvl + ' · ' : ''}${r.lines.join(' · ')}`); else if (!r.ok) log(`${acc.user}: phát triển nhân vật lỗi: ${r.why || '?'}`);
       if (r.lvl) { acc.lvl = r.lvl; if (r.fac) acc.fac = r.fac; saveAccs(); }
     }
-    function addSoi(acc, soi) { soiList.unshift({ user: acc.user, ...soi }); soiList = soiList.slice(0, 10); save('vll.soi', soiList); log(`${acc.user}: đã lưu bản Soi giao diện (${soi.why || ''}) — mở Nhật ký › Gửi bản Soi`); }
+    function addSoi(acc, soi) { soiList.unshift({ user: acc.user, ...soi });
+      // giữ riêng: 10 bản Soi bấm tay + 12 bản tự lưu mới nhất (bản tự lưu khi chạy không đẩy mất bản bấm tay)
+      const tay = soiList.filter(x => /^bấm Soi/.test(x.why || '')).slice(0, 10), tu = soiList.filter(x => !/^bấm Soi/.test(x.why || '')).slice(0, 12);
+      soiList = [...tay, ...tu].sort((a, b) => (b.at || 0) - (a.at || 0)); save('vll.soi', soiList); log(`${acc.user}: đã lưu bản Soi giao diện (${soi.why || ''}) — mở Nhật ký › Gửi bản Soi`); }
     const tenOf = (acc) => cfg.tenKieu === 'tien' && cfg.tenTien ? cfg.tenTien + String(accs.indexOf(acc) + 1) : acc.user;
     function creds(acc, x) {
       let pass = ''; try { pass = host.dec(acc.pass) || ''; } catch {}
@@ -253,6 +256,8 @@
       proxies: () => proxyList(), parseProxies, FAC, ipList: () => ipList(),
       async quetKn(i) { const s = slots[i]; if (!s || s.phase !== 'ingame') return { ok: false, why: 'ô này chưa vào game' }; if (!['đang chơi', 'xong'].includes(s.st)) return { ok: false, why: 'ô đang làm việc khác (' + s.st + '), chờ tới "đang chơi"' };
         const r = await vCmd(i, 'quetKn', {}, T('quet', 60000)); if (r.soi) addSoi(s.acc, r.soi); if (r.ok) log(`${s.acc.user}: quét được ${r.list.length} kỹ năng`); return r; },
+      // nút 📷 Soi khi đang xem 1 ô: chụp giao diện đang mở (bảng Nhân vật / Võ công / vào phái…) để gửi chỉnh lại app
+      async soiNow(i) { const s = slots[i]; if (!s) return { ok: false, why: 'ô này chưa mở' }; const r = await vCmd(i, 'soi', {}, T('soi', 15000)); if (r && r.soi) { addSoi(s.acc, r.soi); return { ok: true, user: s.acc.user }; } return { ok: false, why: (r && r.why) || 'ô không trả lời' }; },
       async testProxies() { const L = proxyList(), out = []; for (let k = 0; k < L.length; k++) { const p = L[k]; const r = host.check ? await Promise.resolve(host.check(p)) : { ok: false, why: 'app chưa hỗ trợ' }; out.push({ k: k + 1, label: p.label, ...r }); log(`kiểm proxy ${k + 1} (${p.label}): ${r.ok ? 'IP ' + r.ip : '❌ ' + r.why}`); } return out; }
     };
   }

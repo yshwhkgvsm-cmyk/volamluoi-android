@@ -164,6 +164,7 @@ const H = {
   close: i => { if (slots[+i]) { closeSlot(+i); layout(); } },
   toGame: (i, ch, a) => toGame(+i, ch, a),
   show: m => show(m), next: () => nextSlot(),
+  soi: () => { const cur = mode.startsWith('slot:') ? +mode.slice(5) : -1; slots.forEach(s => { if (s.view && (cur < 0 || s.i === cur)) toUi(`window.vllSoi&&vllSoi(${s.i})`); }); },
   enc, dec,
   multiProfile: () => 'true',
   platform: () => 'windows',

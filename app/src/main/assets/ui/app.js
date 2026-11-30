@@ -38,6 +38,7 @@
   window.vllOnGame = (i, json) => { try { eng.onGame(i, typeof json === 'string' ? JSON.parse(json) : json); } catch (e) { console.warn(e); } };
   window.vllOnSlot = (i, ev) => eng.onSlot(i, ev);
   window.vllBack = () => { call('show', 'ui'); return true; };
+  window.vllSoi = async i => { const r = await eng.soiNow(i); call('toast', r.ok ? `📷 đã Soi ô ${i + 1} (${r.user}) — Nhật ký › Gửi bản Soi` : `Soi ô ${i + 1}: ${r.why}`); };
 
   // ---- tab ----
   for (const b of $$('nav button')) b.onclick = () => { for (const x of $$('nav button')) x.classList.toggle('on', x === b); for (const s of $$('section')) s.classList.toggle('on', s.id === b.dataset.t); render(true); };
@@ -205,7 +206,7 @@
   }
   // ---- Nhật ký ----
   $('#clr').onclick = () => { eng.clearLog(); render(true); };
-  $('#soi').onclick = () => { const s = eng.state().soi; if (!s.length) return toast('chưa có bản Soi nào (chỉ có khi đăng ký / tạo nhân vật không thấy nút)'); call('share', JSON.stringify(s, null, 1), 'soi-vll-android.json'); };
+  $('#soi').onclick = () => { const s = eng.state().soi; if (!s.length) return toast('chưa có bản Soi nào — mở 1 ô game rồi bấm nút 📷 Soi'); call('share', JSON.stringify(s, null, 1), 'soi-vll-android.json'); };
   function renderLog(S) { $('#logs').textContent = S.logs.join('\n') || '(trống)'; }
   // ---- vẽ ----
   function render(force) {

@@ -59,8 +59,34 @@ async function useFromBag(key, uid) {
   try { if (document.body.classList.contains('u2bagon')) ($('#u2bwx') || $('#u20menu .u20mi[data-u="inv"]'))?.click(); } catch {}
   return ok;
 }
+// Trợ Thủ Kiếm Hiệp (Hệ thống → #smTt) có ô "Tự mua Thẻ Giao Dịch" (#tTgd): bật lên là game tự mua khi có KNB khóa
+const visEl = el => !!el && el.isConnected && el.getClientRects().length > 0;
+async function batTuMuaThe() {
+  const offOk = $('#offOk'); if (visEl(offOk)) { offOk.click(); await sleep(700); }
+  let cb = $('#tTgd');
+  if (!visEl(cb) && !visEl(cb && cb.closest('label'))) {
+    if (!visEl($('#smTt'))) { const ht = $('.vn-n21[data-n="ht"], [data-n="ht"]'); if (ht) { ht.click(); await sleep(900); } }
+    const tt = $('#smTt'); if (!tt) return { ok: false, why: 'không thấy nút Trợ Thủ Kiếm Hiệp trong Hệ thống' };
+    tt.click(); await sleep(1000);
+    const tab = $('[data-tt="fight"]'); if (tab && !tab.classList.contains('on')) { tab.click(); await sleep(500); }
+    cb = $('#tTgd');
+  }
+  if (!cb) { const w = $('#u20wx'); if (w) w.click(); return { ok: false, why: 'không thấy ô Tự mua Thẻ Giao Dịch trong Trợ Thủ' }; }
+  const was = !!cb.checked;
+  if (!was) { cb.click(); await sleep(400); if (!cb.checked) { const l = cb.closest('label'); if (l) { l.click(); await sleep(400); } } }
+  const on = !!cb.checked; const w = $('#u20wx'); if (w && visEl(w)) { w.click(); await sleep(300); }
+  return on ? { ok: true, was } : { ok: false, why: 'bấm ô Tự mua Thẻ Giao Dịch nhưng không bật được' };
+}
 async function ensureThe(arg) {
+  const tu = await batTuMuaThe().catch(e => ({ ok: false, why: String(e && e.message) }));
+  if (tu.ok) log(tu.was ? 'Trợ Thủ: Tự mua Thẻ Giao Dịch đã bật sẵn' : 'Trợ Thủ: đã bật Tự mua Thẻ Giao Dịch');
+  else log('Trợ Thủ: ' + tu.why + ' → thử mua ở Kỳ Trân Các');
   let D = charData();
+  if (tu.ok) {   // game tự mua khi đủ điều kiện → chỉ xem thẻ đang có hiệu lực chưa, không tự đi mua nữa
+    if (theUntil(D)) return { ok: true, active: true, how: 'còn hạn · Tự mua bật trong Trợ Thủ' };
+    if (arg.theAt && Date.now() - arg.theAt < 23 * 3600e3) return { ok: true, active: true, how: 'mua chưa tới 23 giờ trước · Tự mua bật trong Trợ Thủ' };
+    return { ok: false, tuMua: true, why: 'đã bật Tự mua Thẻ Giao Dịch trong Trợ Thủ — thẻ chưa có hiệu lực (game tự mua khi có KNB khóa và đủ điều kiện)' };
+  }
   if (D && D.lvl && D.lvl < 100) return { ok: false, why: `cấp ${D.lvl} < 100 (Thẻ Giao Dịch cần cấp 100 + tài khoản ≥ 3 ngày)` };
   if (theUntil(D)) return { ok: true, active: true, how: 'còn hạn (dữ liệu nhân vật)' };
   if (arg.theAt && Date.now() - arg.theAt < 23 * 3600e3) return { ok: true, active: true, how: 'mua chưa tới 23 giờ trước' };

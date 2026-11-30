@@ -20,16 +20,26 @@ const G = k => { try { return window.H5 && typeof window.H5.G === 'function' ? w
 const snap = () => { const S = G('S') || {}; const pick = o => { try { return JSON.parse(JSON.stringify(o)); } catch { return null; } }; return { fac: S.fac, sex: S.sex, lvl: S.lvl, attr: pick(S.attr), sk: pick(S.sk), keys: Object.keys(S).slice(0, 80), jx: window.JX ? Object.keys(window.JX).slice(0, 60) : null }; };
 const soi = why => { const items = $$('button, [data-u], [data-t], input, [onclick], [role="button"]').filter(vis).slice(0, 160).map(e => { const d = { tag: e.tagName.toLowerCase(), t: txt(e).slice(0, 40) }; for (const a of e.attributes) if (/^(id|class|data-|type|value)/.test(a.name)) d[a.name] = String(a.value).slice(0, 40); return d; });
   const html = {}; for (const s of ['#modal', '#u20win', '.u20win', '#t-char', '#t-skill']) { const e = $(s); if (e && vis(e) && e !== document.body) html[s] = e.outerHTML.replace(/\s+/g, ' ').slice(0, 8000); }
+  // giao diện mới (nút .vn-n21): chụp khung bảng quanh các nhãn Tiềm năng / Điểm kỹ năng / Gia nhập phái
+  for (const [k, re] of [['tiem-nang', /^tiềm năng/], ['ky-nang', /điểm kỹ năng|kỹ năng còn/], ['phai', /gia nhập|vào phái|nhập phái|bái sư/]]) {
+    let e = leaf(document, re, 40); for (let i = 0; e && i < 6 && txt(e).length < 300 && e.parentElement && e.parentElement !== document.body; i++) e = e.parentElement;
+    if (e && e !== document.body) html['~' + k] = e.outerHTML.replace(/\s+/g, ' ').slice(0, 12000);
+  }
   return { why, at: Date.now(), screen: 'phat-trien', toast: toastTxt(), state: snap(), items, html }; };
 function leaf(root, re, maxLen = 30) {
-  const c = $$('button, a, [role="button"], [data-a], [onclick], .btn, li, span, div, td, label', root || document).filter(vis).filter(e => { const t = norm(txt(e)); return t && t.length <= maxLen && re.test(t); });
+  const c = $$('button, a, [role="button"], [data-a], [onclick], .btn, li, span, div, td, label, b, strong, h3, h4', root || document).filter(vis).filter(e => { const t = norm(txt(e)); return t && t.length <= maxLen && re.test(t); });
   return c.filter(e => !c.some(o => o !== e && e.contains(o)))[0] || null;
 }
-async function closeAll() { if ($('#askBox')) { $('#askBox [data-a="0"]')?.click(); await sleep(200); } if (modalOpen()) { $('#mClose')?.click(); await sleep(300); } if (document.body.classList.contains('u20win')) { $('#u20wx')?.click(); await sleep(300); } }
+// hộp "Ủy thác hoàn tất" (nút Nhận #offOk) che màn hình sau khi đăng nhập → bấm Nhận trước
+async function dongUyThac() { for (let i = 0; i < 3; i++) { const b = $('#offOk'); if (!b || !vis(b)) return; b.click(); await sleep(700); } }
+async function closeAll() { await dongUyThac(); if ($('#askBox')) { $('#askBox [data-a="0"]')?.click(); await sleep(200); } if (modalOpen()) { $('#mClose')?.click(); await sleep(300); } if (document.body.classList.contains('u20win')) { $('#u20wx')?.click(); await sleep(300); } }
 async function askYes() { const b = $('#askBox'); if (!b) return; b.querySelector('[data-a="1"]')?.click(); await sleep(1200); }
 // mở bảng có nhãn khớp re (menu #u20menu / tab #tabs theo data-u / data-t hoặc chữ)
 async function openPanel(labelRe, keys, menuRe) {
+  await dongUyThac();
   if (leaf(document, labelRe, 40)) return true;
+  // giao diện mới: hàng nút dưới cùng .vn-n21[data-n] (nv = Nhân vật, kn = Võ công, dc = Hành trang, ht = Hệ thống…)
+  for (const k of keys) { const b = $(`.vn-n21[data-n="${k}"], [data-n="${k}"]`); if (b && vis(b)) { b.click(); await sleep(1100); if (leaf(document, labelRe, 40)) return true; } }
   const cands = [...$$('#u20menu .u20mi, #tabs [data-t], [data-u]')].filter(e => keys.includes(e.dataset.u || e.dataset.t) || menuRe.test(norm(txt(e)) + ' ' + norm(e.getAttribute('title') || '')));
   for (const e of cands) { e.click(); await sleep(1100); if (leaf(document, labelRe, 40)) return true; }
   return false;
@@ -46,6 +56,8 @@ const readNum = (root, re) => { const m = re.exec(txt(root || document.body)); r
 const facText = () => [txt($('#faction')), txt($('#heroFaction')), txt($('#fac'))].join(' ');
 function curLvl() { const S = G('S'); const l = S && +S.lvl; if (l > 0) return l; const m = /(\d+)/.exec(txt($('#lv'))); return m ? +m[1] : 0; }
 function hasFac() {
+  const S = G('S'); const f = S && S.fac != null ? String(S.fac) : '';
+  if (f) return !/^(vo\d*|none|0)$/i.test(f);   // S.fac = 'vo0' → vô phái (chưa vào phái); mã khác → đã có phái
   const t = fkey(facText() + ' ' + (G('S') ? String(G('S').facName || '') : ''));
   if (FACS.some(f => t.includes(fkey(f)))) return true;
   if (/vô phái|chưa (vào|gia nhập|có) (môn )?phái|tân thủ|không phái/.test(t)) return false;
@@ -57,8 +69,12 @@ async function vaoPhai(o) {
   const lv = curLvl(); if (lv && lv < 10) return { ok: true, skip: `cấp ${lv} < 10` };
   const h = hasFac(); if (h === true) return { ok: true, skip: 'đã có phái (' + facText().trim() + ')' };
   const want = [o.ten, ...(o.ds || [])].filter(Boolean);
-  const findFac = root => { for (const w of want) { const e = leaf(root, new RegExp('^' + fkey(w).replace(/ /g, '\\s*') + '( phái| giáo| bang)?$'), 20); if (e) return { e, ten: w }; } return null; };
+  const findFac = root => { for (const w of want) { const e = leaf(root, new RegExp('^' + fkey(w).replace(/ /g, '\\s*') + '( phái| giáo| bang)?$'), 24); if (e) return { e, ten: w }; } return null; };
   let pick = findFac(document);
+  if (!pick && !leaf(document, /gia nhập (môn )?phái|nhập phái|vào phái|chọn (môn )?phái|bái sư/, 30)) {   // giao diện mới: chưa có phái → nút vào phái nằm trong bảng Võ công
+    await dongUyThac(); const kn = $('.vn-n21[data-n="kn"], [data-n="kn"]'); if (kn && vis(kn)) { kn.click(); await sleep(1200); }
+    pick = findFac(document);
+  }
   if (!pick) {
     const entry = leaf(document, /gia nhập (môn )?phái|nhập phái|vào phái|chọn (môn )?phái|bái sư/, 30)
       || [...$$('#u20menu .u20mi, [data-u]')].find(e => /phái|mp|fac|bai/.test(String(e.dataset.u || '')) || /môn phái|phái/.test(norm(txt(e))));
@@ -82,7 +98,7 @@ async function vaoPhai(o) {
     if (hasFac() === true || (fac1 && fac1 !== fac0) || /thành công|đã gia nhập|chúc mừng/i.test(msg)) { const ten = pick.ten; await closeAll(); return { ok: true, msg: `đã vào ${ten}` + (notes.length ? ` (${notes.join('; ')})` : '') }; }
     notes.push(`${pick.ten}: ${msg || 'không đổi'}`);
     const rest = want.filter(w => !tried.has(w)); pick = null;
-    for (const w of rest) { const e = leaf(document, new RegExp('^' + fkey(w).replace(/ /g, '\\s*') + '( phái| giáo| bang)?$'), 20); if (e) { pick = { e, ten: w }; break; } }
+    for (const w of rest) { const e = leaf(document, new RegExp('^' + fkey(w).replace(/ /g, '\\s*') + '( phái| giáo| bang)?$'), 24); if (e) { pick = { e, ten: w }; break; } }
   }
   const s0 = soi('vào phái: game không nhận'); await closeAll();
   return { ok: false, why: 'chưa vào được phái — ' + (notes.join('; ') || 'không thấy phái đã chọn'), soi: s0 };
@@ -100,7 +116,7 @@ function chia(points, ratio) {   // chia theo tỉ lệ, phần dư cho chỉ s�
 async function tiemNang(o) {
   const rows = (o.rows || []).filter(r => (r.suc | 0) + (r.than | 0) + (r.sinh | 0) + (r.noi | 0) > 0); if (!rows.length) return { ok: true, skip: 'bảng tiềm năng trống' };
   const lv = curLvl(), row = rows.find(r => lv >= (r.tu | 0) && lv <= ((r.den | 0) || 999)) || rows[rows.length - 1];
-  if (!await openPanel(/^sức mạnh/, ['char', 'nv', 'hero', 'info', 'tt', 'stat', 'attr'], /nhân vật|thuộc tính|tiềm năng|chỉ số/)) return { ok: false, why: 'không mở được bảng Tiềm năng (Sức mạnh / Thân pháp…)', soi: soi('tiềm năng: không thấy bảng') };
+  if (!await openPanel(/^sức mạnh/, ['nv', 'char', 'hero', 'info', 'stat', 'attr'], /nhân vật|thuộc tính|tiềm năng|chỉ số/)) return { ok: false, why: 'không mở được bảng Tiềm năng (Sức mạnh / Thân pháp…)', soi: soi('tiềm năng: không thấy bảng') };
   let free = readNum(null, TN_RE);
   if (!free) { await closeAll(); return { ok: true, skip: free === 0 ? 'không còn điểm tiềm năng' : 'không đọc được số điểm tiềm năng', soiOnce: free == null ? soi('tiềm năng: không đọc được số điểm') : null }; }
   const plan = chia(free, row), done = {}; let miss = [];
@@ -123,9 +139,14 @@ const KN_RE = /(?:điểm kỹ năng|kỹ năng còn lại|điểm võ công|đi
 const isPlus = x => /^(\+|＋|➕)$/.test(txt(x)) || /(^|[-_])(add|plus|up|inc)([-_]|$)/i.test(String(x.className) + ' ' + (x.id || '')) || x.hasAttribute('data-add') || x.hasAttribute('data-plus');
 const LV_RE = /^(cấp|lv\.?|level)\s*\d+|^\d+(\s*\/\s*\d+)?$|^(\+|＋)$/i;
 // mỗi nút + là 1 hàng kỹ năng: hàng = cha gần nhất có chữ khác ngoài nút; tên = phần tử con đầu tiên không phải cấp / nút
+const attrName = el => { for (const e of [el, ...$$('[title], img[alt], [data-name], [data-ten], [aria-label]', el)]) { const v = e.getAttribute && (e.getAttribute('title') || e.getAttribute('data-name') || e.getAttribute('data-ten') || e.getAttribute('aria-label') || (e.tagName === 'IMG' && e.getAttribute('alt'))); if (v && v.trim() && !/^\+$/.test(v.trim())) return v.trim().split(/\n/)[0]; } return ''; };
 function knRows() {
   const out = [];
-  for (const p of $$('button, [data-add], [data-plus], .plus, .add, span, a').filter(vis).filter(isPlus)) {
+  for (const p of $$('button, [data-add], [data-plus], .plus, .add, span, a, i, b').filter(vis).filter(isPlus)) {
+    // giao diện mới: lưới biểu tượng chiêu, dấu + đỏ nằm trong ô chiêu — tên lấy từ title / alt / data-* của ô
+    const cell = p.parentElement, an = cell && (attrName(cell) || (cell.parentElement && txt(cell.parentElement).replace(/[\d+＋\s]/g, '').length < 2 ? attrName(cell.parentElement) : ''));
+    if (an) { out.push({ r: cell, p, ten: an.replace(/\s*(cấp|lv\.?)\s*\d+.*$/i, '').trim(), icon: true }); continue; }
+    if (cell && txt(cell).replace(/[\d+＋\s]/g, '') === '') { out.push({ r: cell, p, ten: '', icon: true }); continue; }   // ô chiêu chỉ có số cấp + dấu +, không có tên
     let r = p.parentElement; for (let i = 0; i < 3 && r && txt(r).replace(txt(p), '').trim().length < 2; i++) r = r.parentElement;
     if (!r || txt(r).length > 90) continue;
     const kids = [...r.children].filter(c => c !== p && !c.contains(p)), nameEl = kids.find(c => { const t = txt(c); return t && !LV_RE.test(t) && !/điểm/i.test(t); });
@@ -135,8 +156,9 @@ function knRows() {
   return out;
 }
 const findKn = ten => { const k = norm(ten); return knRows().find(x => norm(x.ten) === k) || knRows().find(x => norm(x.ten).startsWith(k)); };
-async function openKn() { return openPanel(/điểm kỹ năng|kỹ năng còn|điểm võ công|điểm kĩ năng/, ['skill', 'sk', 'kn', 'vc', 'vocong'], /kỹ năng|võ công|kĩ năng|skill/); }
-function lvlOfRow(r) { const m = /(?:cấp|lv\.?|level)\s*(\d+)|(\d+)\s*\/\s*\d+/i.exec(txt(r)); return m ? +(m[1] || m[2]) : null; }
+async function openKn() { return openPanel(/điểm kỹ năng|kỹ năng còn|điểm võ công|điểm kĩ năng/, ['kn', 'skill', 'sk', 'vc', 'vocong'], /kỹ năng|võ công|kĩ năng|skill/); }
+function lvlOfRow(r) { const n = txt(r).replace(/[+＋]/g, '').trim(); if (/^\d{1,2}$/.test(n)) return +n;   // ô chiêu: chỉ có số cấp
+  const m = /(?:cấp|lv\.?|level)\s*(\d+)|(\d+)\s*\/\s*\d+/i.exec(txt(r)); return m ? +(m[1] || m[2]) : null; }
 async function kyNang(o) {
   const list = (o.list || []).filter(x => x && String(x.ten || '').trim()); if (!list.length) return { ok: true, skip: 'danh sách kỹ năng trống' };
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('kỹ năng: không thấy bảng') };
@@ -155,8 +177,16 @@ async function kyNang(o) {
     }
     if (n) got.push(`${it.ten} +${n}`);
   }
+  let chinh = false;
+  if (!got.length && free > 0 && miss.length === list.length) {   // không đọc được tên chiêu: cộng vào ô đang chọn / chiêu chính (viền sáng)
+    const pick = () => knRows().find(x => /(^|\s)(on|sel|selected|active|cur|main)(\s|$)/.test(String(x.r.className)) || /(^|\s)(on|sel|selected|active|cur|main)(\s|$)/.test(String(x.r.parentElement && x.r.parentElement.className)));
+    let n = 0; for (let g = 0; g < 30 && free > 0; g++) { const row = pick(); if (!row || row.p.disabled) break; row.p.click(); await sleep(220); await askYes(); const f1 = readNum(null, KN_RE); if (f1 == null || f1 >= free) break; free = f1; n++; }
+    if (n) { got.push(`chiêu chính +${n}`); chinh = true; }
+  }
   const ok2 = leaf(document, /^(xác nhận|lưu|đồng ý|học|ok)$/, 10); if (ok2) { ok2.click(); await sleep(700); await askYes(); }
+  const soiKn = chinh ? soi('kỹ năng: không đọc được tên chiêu (cộng vào chiêu chính)') : null;
   await closeAll();
+  if (soiKn) return { ok: true, msg: 'cộng kỹ năng: ' + got.join(', ') + (free ? ` · còn ${free} điểm` : ''), soiOnce: soiKn };
   if (!got.length) return miss.length ? { ok: false, why: 'không thấy kỹ năng: ' + miss.slice(0, 4).join(', '), soi: soi('kỹ năng: không thấy tên trong bảng') } : { ok: true, skip: 'các kỹ năng đã đủ cấp đặt' };
   return { ok: true, msg: 'cộng kỹ năng: ' + got.join(', ') + (free ? ` · còn ${free} điểm` : '') + (miss.length ? ` · không thấy ${miss.join(', ')}` : '') };
 }
@@ -168,7 +198,7 @@ async function quetKn() {
   return out.length ? { ok: true, list: out, free } : { ok: false, why: 'không đọc được tên kỹ năng', soi: soi('quét kỹ năng: không đọc được') };
 }
 async function phatTrien(a) {
-  a = a || {}; const res = { ok: true, lines: [], sois: [] };
+  a = a || {}; const res = { ok: true, lines: [], sois: [] }; await dongUyThac();
   const step = async (name, on, fn) => { if (!on) return; try { const r = await fn(); if (r.soi) res.sois.push(r.soi); if (r.soiOnce) res.soiOnce = r.soiOnce; if (!r.ok) res.ok = false; res.lines.push(`${name}: ${r.ok ? (r.msg || r.skip || 'xong') : '❌ ' + r.why}`); res[name] = r; } catch (e) { res.ok = false; res.lines.push(`${name}: lỗi ${e && e.message}`); } };
   await step('phái', a.phai && a.phai.on, () => vaoPhai(a.phai));
   await step('tiềm năng', a.tn && a.tn.on, () => tiemNang(a.tn));

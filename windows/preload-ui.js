@@ -2,7 +2,7 @@
 'use strict';
 const { ipcRenderer } = require('electron');
 const NAMES = ['open', 'reload', 'close', 'toGame', 'show', 'next', 'enc', 'dec', 'multiProfile', 'platform', 'dropProfile', 'toast', 'keepScreen', 'keepAlive', 'share',
-  'setProxy', 'checkProxy', 'vpnInfo', 'vpnList', 'vpnImport', 'vpnSet', 'gateInfo'];
+  'setProxy', 'checkProxy', 'vpnInfo', 'vpnList', 'vpnImport', 'vpnSet', 'gateInfo', 'soi'];
 const host = {};
 for (const n of NAMES) host[n] = (...a) => ipcRenderer.sendSync('vll:host', n, a);
 window.VLLHost = host;
