@@ -103,7 +103,7 @@
   bind('#cHe', 'he', el => el.value); bind('#cSex', 'sex', el => el.value); bind('#cTen', 'tenKieu', el => el.value); bind('#cTenTien', 'tenTien', el => el.value.trim());
   // ---- chế độ chạy ----
   for (const r of $$('input[name=cheDo]')) r.onchange = () => { eng.setCfg({ cheDo: r.value }); render(true); };
-  $('#preTao3').onclick = async () => {
+  if ($('#preTao3')) $('#preTao3').onclick = async () => {
     if (!(await hoi('Đặt: Chỉ đăng ký nhanh (tạo nhân vật), nhóm 3 acc, đổi VPN Gate ngay khi bắt đầu và sau mỗi 3 acc — đổi ra IP mới mới chạy tiếp 3 acc khác?'))) return;
     eng.setCfg({ cheDo: 'dang-ky', dkUyThac: false, nhom: 3, ip: true, ipMode: 'gate', vpnN: 3, vpnStart: true, ipLoi: true, ipHet: 'dung', dangKy: true, taoNv: true });
     render(true); toast('Đã đặt: tạo 3 acc → đổi IP mới → 3 acc tiếp');

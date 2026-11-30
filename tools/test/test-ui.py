@@ -21,6 +21,7 @@ window.VLLHost = {
   setProxy: (id, j) => { const p = JSON.parse(j); __calls.push(['setProxy', p && p.host]); setTimeout(() => vllOnProxy(id, JSON.stringify(p ? { ok: true, ip: '103.9.9.' + p.host.split('.')[3] } : { ok: true, ip: '45.1.1.1' })), 50); },
   checkProxy: (id, j) => { const p = JSON.parse(j); setTimeout(() => vllOnProxy(id, JSON.stringify(p.host === '9.9.9.9' ? { ok: false, why: 'hết thời gian' } : { ok: true, ip: '103.9.9.' + p.host.split('.')[3] })), 50); },
   vpnInfo: () => JSON.stringify({ ok: true, msg: 'OpenVPN for Android đã cài' }),
+  gateInfo: () => JSON.stringify({ ok: true, msg: 'VPN Gate qua app OpenVPN for Android' }),
   vpnList: (id) => setTimeout(() => vllOnProxy(id, JSON.stringify({ ok: true, list: window.__vpns })), 30),
   vpnImport: (id, j) => { __calls.push(['vpnImport', JSON.parse(j)]); window.__vpns.push({ id: 'u3', name: 'SG-1' }, { id: 'u4', name: 'JP-1' }); setTimeout(() => vllOnProxy(id, JSON.stringify({ ok: true, added: 2 })), 30); },
   vpnSet: (id, j) => { const v = JSON.parse(j); __calls.push(['vpnSet', v && v.name]); setTimeout(() => vllOnProxy(id, JSON.stringify(v ? { ok: true, ip: '10.8.0.' + v.id.slice(1) } : { ok: true, ip: '45.1.1.1' })), 50); },
@@ -86,6 +87,12 @@ with sync_playwright() as p:
     pg.click('#knAdd'); pg.wait_for_timeout(100); pg.locator('#tKn input.t').last.fill('Vân Long Kích'); pg.locator('#tKn input.t').last.press('Tab'); pg.click('#knAdd'); pg.wait_for_timeout(100); pg.locator('#tKn input.t').last.fill('Liệt Hỏa Tình Thiên'); pg.locator('#tKn input.t').last.press('Tab'); pg.wait_for_timeout(100)
     pg.click('#tKn [data-up="1"]'); pg.wait_for_timeout(100); kl = [x['ten'] for x in pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).knList")]
     chk(kl == ['Liệt Hỏa Tình Thiên', 'Vân Long Kích'], f'thêm 2 kỹ năng + đổi thứ tự bằng ↑: {kl}')
+    # cài nhanh: tạo acc 3 acc / 1 IP (VPN Gate)
+    cf0 = pg.evaluate("localStorage.getItem('vll.cfg')")
+    pg.click('#preTao3'); pg.wait_for_timeout(200); pg.click('.ask [data-v="1"]'); pg.wait_for_timeout(200)
+    cf = pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg'))")
+    chk(cf['cheDo'] == 'dang-ky' and cf['nhom'] == 3 and cf['ip'] and cf['ipMode'] == 'gate' and cf['vpnN'] == 3 and cf['vpnStart'] and pg.is_visible('#gateBox') and 'OpenVPN for Android' in pg.inner_text('#vpnInfo'), 'nút Cài nhanh: chỉ đăng ký, nhóm 3, VPN Gate đổi ngay + mỗi 3 acc')
+    pg.evaluate("c => localStorage.setItem('vll.cfg', c)", cf0); pg.reload(); pg.wait_for_timeout(500); pg.click('text=Cài đặt'); pg.wait_for_timeout(200)
     # chế độ chạy
     chk(pg.is_checked('input[name=cheDo][value="day-du"]') and pg.is_disabled('#cDkUt'), 'mặc định chế độ Đầy đủ (ô "ủy thác ngay" khóa)')
     pg.check('input[name=cheDo][value="dang-ky"]'); pg.wait_for_timeout(100); pg.check('#cDkUt'); pg.wait_for_timeout(100)
