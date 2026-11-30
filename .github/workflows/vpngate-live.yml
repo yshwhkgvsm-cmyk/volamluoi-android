@@ -1,0 +1,30 @@
+# Thử THẬT đổi IP bằng VPN Gate trên máy Windows của GitHub (có quyền admin + Internet): ≥ 5 lần đổi thành công mới đạt.
+name: Thu VPN Gate that
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'windows/vpngate.js'
+      - 'windows/test/live-vpngate.js'
+      - '.github/workflows/vpngate-live.yml'
+jobs:
+  openvpn:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Cài OpenVPN (bản cộng đồng, có driver)
+        run: |
+          choco install openvpn -y --no-progress
+          & "C:\Program Files\OpenVPN\bin\openvpn.exe" --version | Select-Object -First 1
+      - name: Đổi VPN Gate 6 lần (OpenVPN, nối trực tiếp)
+        working-directory: windows
+        run: node test/live-vpngate.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vpngate-live-openvpn
+          path: windows/vpngate-live.txt
