@@ -32,5 +32,45 @@ function drawKn() {
 function drawHt() { open(`<button class="escb ut" id="smUt">Ủy Thác</button><button class="escb" id="smTt">Trợ Thủ Kiếm Hiệp</button><button class="escb out" id="smOut">Đăng Xuất</button>`);
   $('#smTt').onclick = () => { open(`<h3>Trợ Thủ Kiếm Hiệp</h3><button data-tt="fight" class="on">⚔ Chiến đấu</button><button data-tt="pot">❤ Hồi phục</button><label class="tg"><input type="checkbox" id="tTgd" ${CH.tgd ? 'checked' : ''}><span>Tự mua Thẻ Giao Dịch</span></label>`);
     $('#tTgd').onchange = e => { CH.tgd = e.target.checked; }; }; }
-for (const b of document.querySelectorAll('.vn-n21')) b.onclick = () => { if (blocked()) return; ({ nv: drawNv, kn: drawKn, ht: drawHt })[b.dataset.n]?.(); };
+
+// ---- túi / thư / tổ đội / Giáng Sinh (theo mã nút Doanh Trại 1.6.0) ----
+let UID = 100; const IT = (n, o) => ({ uid: ++UID, n, ...(o || {}) });
+CH.name = 'kimhung25'; CH.inv = [IT('Hồng ảnh Kiếm Bài'), IT('Phục Ma Tử Kim Côn', { lock: true }), IT('Động Sát Bạch Kim Điêu Long Giới'), IT('Bạch Kim Hộ Uyển'), IT('Bình máu'), IT('Hồng ảnh Mục Túc', { mn: 1 }), IT('Tinh Hồng Bảo Thạch')];
+CH.eq = { weapon: IT('Kiếm gỗ', { pow: 1 }) }; CH.knb = 500; CH.gold = 3e6; CH.mails = [{ from: 'Hệ thống', items: [IT('Thiên Hoàng Long Long Đài', { pow: 9, slot: 'weapon' })], knb: 20 }, { from: 'Bạn', items: [IT('Bình máu')] }];
+CH.outbox = []; CH.PT = { pid: 0, mem: [], inv: [], me: null }; CH.invites = [];
+window.H5.G = k => k === 'S' ? { name: CH.name, fac: CH.fac, sex: CH.sex, lvl: CH.lvl, attr: {}, sk: {}, inv: CH.inv, eq: CH.eq, knb: CH.knb, gold: CH.gold } : k === 'PT' ? CH.PT : k === 'INV_MAX' ? 60 : k === 'GS' ? { bat: true, me: { bo_dn: CH.gs.dn } } : k === 'KTC_TRADE' ? [] : null;
+window.H5.st.wallet = { get knb() { return CH.knb; }, knbk: 0 };
+const ask = (txt, yes) => { document.body.insertAdjacentHTML('beforeend', `<div id="askBox"><p>${txt}</p><button data-a="1">Đồng ý</button><button data-a="0">Hủy</button></div>`); $('#askBox [data-a="1"]').onclick = () => { $('#askBox').remove(); yes(); }; $('#askBox [data-a="0"]').onclick = () => $('#askBox').remove(); };
+function drawBag() { open(`<div id="u2bagw">${CH.inv.map(i => `<div class="it" data-uid="${i.uid}">${i.n}${i.lock ? '🔒' : ''}</div>`).join('')}</div><button id="bBest">Mặc đồ tốt</button>`);
+  $('#bBest').onclick = () => { for (const it of [...CH.inv]) if (it.slot && (it.pow || 0) > ((CH.eq[it.slot] || {}).pow || 0)) { const old = CH.eq[it.slot]; CH.eq[it.slot] = it; CH.inv = CH.inv.filter(x => x !== it); if (old) CH.inv.push(old); } toast('Đã mặc đồ tốt'); };
+  for (const e of document.querySelectorAll('#u2bagw .it')) e.onclick = () => { const it = CH.inv.find(x => x.uid == e.dataset.uid); document.body.insertAdjacentHTML('beforeend', `<button id="bLock">${it.lock ? 'Mở khóa' : 'Khóa'}</button>`); $('#bLock').onclick = () => { it.lock = !it.lock; $('#bLock').remove(); }; }; }
+document.body.insertAdjacentHTML('beforeend', '<button id="u20mail">Thư</button><button id="u20gift">Phần thưởng</button>');
+const mOpen = h => { $('#mBody').innerHTML = h; $('#modal').classList.remove('hidden'); };
+function drawMail() { mOpen(`<div id="netTabs"><button data-nt="mail" class="on">Thư</button></div><div id="netBody"><div class="ml-box">${CH.mails.map((m, k) => `<div class="mlrow">${m.from}: ${m.items.map(i => i.n).join(', ')}<button data-take="${k}">Nhận</button></div>`).join('') || 'Không có thư'}</div>
+  <div class="send">Gửi cho <input id="nmTo"><label><input type="checkbox" id="nmGdOn" checked>Thư giao dịch</label><span id="nmGoldL">KNB</span><input id="nmGold"><div id="nmInv">${CH.inv.map(i => `<div class="it" data-uid="${i.uid}">${i.n}</div>`).join('')}</div><button id="nmSend">Gửi</button></div>${CH.mails.length ? '<button id="nmAll">Nhận tất cả</button>' : ''}</div>`);
+  for (const b of document.querySelectorAll('[data-take]')) b.onclick = () => { const m = CH.mails[+b.dataset.take]; CH.inv.push(...m.items); CH.knb += m.knb || 0; CH.mails.splice(+b.dataset.take, 1); drawMail(); };
+  if ($('#nmAll')) $('#nmAll').onclick = () => { const n = CH.mails.length; for (const m of CH.mails) { CH.inv.push(...m.items); CH.knb += m.knb || 0; } CH.mails = []; toast(`Đã nhận ${n} thư`); drawMail(); };
+  for (const e of document.querySelectorAll('#nmInv .it')) e.onclick = () => { const it = CH.inv.find(x => x.uid == e.dataset.uid); if (it.lock) return toast('Món đang khóa'); e.classList.toggle('ep-on'); };
+  $('#nmSend').onclick = () => { if (/^vo/.test(CH.fac)) return toast('Chưa vào phái'); if ($('#nmGdOn').checked) return toast('Thư giao dịch cần thẻ'); const to = $('#nmTo').value, uids = [...document.querySelectorAll('#nmInv .it.ep-on')].map(e => +e.dataset.uid), k = +$('#nmGold').value || 0;
+    if (uids.length > 10) return toast('Tối đa 10 món'); ask(`Gửi thư cho ${to}?`, () => { CH.outbox.push({ to, items: CH.inv.filter(i => uids.includes(i.uid)).map(i => i.n), knb: k }); CH.inv = CH.inv.filter(i => !uids.includes(i.uid)); CH.knb -= k; $('#modal').classList.add('hidden'); toast('Đã gửi thư'); }); }; }
+$('#u20mail').onclick = drawMail;
+CH.gs = { dn: 0, gg: 0, t: 0, bo: 0, cr: 50, ct: 50, non: 50, hoa: 300, moc: 2, hop: true };
+function drawGs() { const g = CH.gs; mOpen(`<div id="giftTabs"><button data-g="gs" class="on">Giáng Sinh</button></div>
+  <span class="chip2">Cà Rốt <b>${g.cr}</b></span><span class="chip2">Cành Thông <b>${g.ct}</b></span><span class="chip2">Nón <b>${g.non}</b></span><span class="chip2">Hoa Tuyết <b>${g.hoa}</b></span>
+  <div class="qrow"><span>Khăn Choàng Xanh: <b>${g.gg}</b><small>10 vạn/cái</small></span><input class="gsSl" data-k="gg" value="1"><button data-gs="gg:sl">Mua</button></div>
+  <div class="qrow"><span>Người Tuyết: <b>${g.t}</b></span><button data-gs="gh:thiep:1">Ghép</button><button data-gs="du:thiep:1">Tặng</button></div>
+  <div class="qrow"><span>Khăn Xanh: <b>${g.bo}</b><small>hôm nay ${g.dn}/40</small></span><button data-gs="gh:bo:1">Ghép</button><button data-gs="du:bo:1" ${g.bo ? '' : 'disabled'}>Tặng</button></div>
+  ${Array.from({ length: 4 }, (_, k) => `<button data-gs="moc:${k}" ${k < g.moc ? '' : 'disabled'}>Mốc ${k}</button>`).join('')}${g.hop ? '<button data-gs="hop">Hộp Quà</button>' : ''}`);
+  const on = (k, f) => { const b = document.querySelector(`[data-gs="${k}"]`); if (b) b.onclick = () => { f(); drawGs(); }; };
+  on('gg:sl', () => { const n = +document.querySelector('.gsSl').value; if (CH.gold >= n * 1e5) { CH.gold -= n * 1e5; g.gg += n; } });
+  on('gh:thiep:1', () => { if (g.cr && g.ct && g.non && g.hoa >= 2) { g.cr--; g.ct--; g.non--; g.hoa -= 2; g.t++; } });
+  on('gh:bo:1', () => { if (g.t && g.gg && g.hoa >= 3) { g.t--; g.gg--; g.hoa -= 3; g.bo++; } });
+  on('du:bo:1', () => { if (g.bo && g.dn < 40) { g.bo--; g.dn++; } });
+  for (let k = 0; k < 4; k++) on('moc:' + k, () => { g.moc--; g.mocGot = (g.mocGot || 0) + 1; });
+  on('hop', () => { g.hop = false; g.hopGot = true; }); }
+$('#u20gift').onclick = drawGs;
+function drawTeam() { open(`<div id="xwPt"><input id="xwPtQ"><button data-b="moi">Mời</button><button data-b="x">Đóng</button><label><input type="checkbox" id="xwPtTc" checked>Từ chối mời</label></div>`);
+  $('#xwPt [data-b="moi"]').onclick = () => { CH.invited = (CH.invited || []).concat($('#xwPtQ').value); CH.PT.pid = 7; CH.PT.me = { leader: true }; if (!CH.PT.mem.length) CH.PT.mem.push({ name: CH.name }); };
+  $('#xwPt [data-b="x"]').onclick = () => $('#win').classList.add('hidden'); }
+for (const b of document.querySelectorAll('.vn-n21')) b.onclick = () => { if (blocked()) return; ({ nv: drawNv, kn: drawKn, ht: drawHt, dc: drawBag, doi: drawTeam })[b.dataset.n]?.(); };
 </script></body></html>

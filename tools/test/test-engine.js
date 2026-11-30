@@ -29,6 +29,7 @@ function fakeHost(behave) {
     send: (i, ch, args) => { const c = H.live[i]; if (!c) return; H.sent.push([c.user, ch, args]); const b = behave(c.user) || {};
       if (ch === 'lab:sched:cmd') { const [rid, cmd] = args; reply(i, ['lab:sched:reply', rid, cmd === 'daily' ? { ok: true, got: ['điểm danh'], knbDone: true } : { ok: true }]); }
       if (ch === 'vll:cmd' && args[1] === 'doiKnb') { H.knb = H.knb || []; H.knb.push([c.user, args[2]]); const fresh = !args[2].theAt; reply(i, ['vll:reply', args[0], { ok: true, bought: 1000, total: 1000, theBought: fresh, knbLoai: 'KNB thường', the: { ok: true, how: fresh ? 'đã mua' : 'mua chưa tới 23 giờ trước' } }]); }
+      if (ch === 'vll:cmd' && ['nhanThu', 'giangSinh', 'guiChinh', 'toDoi'].includes(args[1])) { H.moi = H.moi || []; H.moi.push([c.user, args[1], args[2]]); reply(i, ['vll:reply', args[0], args[1] === 'toDoi' ? { ok: true, ten: 'NV_' + c.user, msg: args[2].leader === 'NV_' + c.user ? 'mời' : '' } : { ok: true, msg: args[1] + ' xong' }]); }
       if (ch === 'vll:cmd' && args[1] === 'phatTrien') { H.pt = H.pt || []; H.pt.push([c.user, args[2]]); reply(i, ['vll:reply', args[0], { ok: true, lines: ['phái: đã vào Thiên Nhẫn', 'tiềm năng: cộng 5'], lvl: 12, fac: 'Thiên Nhẫn Giáo' }]); }
       if (ch === 'ui:cmd' && args[0] === 'delegate') reply(i, b.delegFail ? ['game:action-result', 'delegate', false, 'chưa lưu xong'] : ['game:delegated']);
       if (ch === 'ui:cmd' && args[0] === 'logout!') reply(i, ['game:action-result', 'logout', true, '']); }
@@ -153,6 +154,17 @@ function fakeHost(behave) {
   ok(/oxxVVooo/.test(seq) && E.state().logs.filter(l => /chờ 1 phút thử lại/.test(l)).length === 3, 'đổi lỗi 2 lần + ra IP trùng IP cũ 1 lần → chờ 1 phút thử lại, KHÔNG mở acc nào bằng IP cũ');
   ok(E.state().logs.some(l => /IP không đổi \(vẫn 219\.100\.37\.2\)/.test(l)), 'IP mới trùng IP vừa dùng → không tính là đổi được');
   E.setCfg({ cheDo: 'day-du' });
+  // ---- 4 tính năng mới: thư + Giáng Sinh trước khi chơi, tổ đội trong lúc chơi (tên lấy từ các ô cùng nhóm), gửi về acc chính trước khi ủy thác ----
+  { const AA = E.state().accs; AA.forEach(a => E.setAcc(a.id, { reg: 'ok', char: 'ok', off: false })); E.resetToday(); H.moi = []; H.sent.length = 0;
+    E.setCfg({ cheDo: 'day-du', ip: false, nhom: 3, phut: 2, thu: true, toDoi: true, gs: { on: true, xanh: true, keep: 1e6, hop: true }, gui: { on: true, to: 'AccChinh', knb: true, giu: 50, pho: true, hkmp: false, bk: true, them: 'Tinh Hồng, Huyền Tinh' }, uyThac: true, phaiOn: false, tnOn: false, knOn: false, knb: false, hb: false });
+    E.start(); while (E.state().run.on && clock < 3 * 3600e3 + E.state().run.start) await sleep(1000); E.stop && E.stop();
+    const by = u => H.moi.filter(x => x[0] === u).map(x => x[1]);
+    const u0 = AA[0].user, seq = by(u0);
+    ok(seq[0] === 'nhanThu' && seq[1] === 'giangSinh' && seq[seq.length - 1] === 'guiChinh' && seq.includes('toDoi'), `thứ tự 1 acc: nhận thư → Giáng Sinh → (chơi: tổ đội) → gửi về acc chính: ${[...new Set(seq)].join(' → ')}`);
+    const g = H.moi.find(x => x[1] === 'guiChinh'); ok(g && g[2].to === 'AccChinh' && g[2].giu === 50 && g[2].knb && !g[2].hkmp && g[2].them.join('|') === 'Tinh Hồng|Huyền Tinh', 'gửi về acc chính: đúng tên, giữ 50 KNB, đúng loại đồ + từ khóa tách dấu phẩy');
+    const td = H.moi.filter(x => x[1] === 'toDoi' && x[2].team.length === 3); ok(td.length && td.every(x => x[2].leader === x[2].team[0]) && new Set(td.map(x => x[2].team.join())).size >= 1 && td.every(x => x[2].team.length <= 8), 'tổ đội: gửi đủ 3 tên các ô cùng nhóm, trưởng tổ = ô đầu: ' + (td[0] ? td[0][2].team.join(', ') : 'chưa có'));
+    const gs = H.moi.find(x => x[1] === 'giangSinh'); ok(gs && gs[2].keep === 1e6 && gs[2].hop, 'Giáng Sinh: gửi đúng cài đặt (giữ 100 vạn, nhận Hộp Quà)');
+    E.setCfg({ thu: false, toDoi: false, gs: { on: false }, gui: { on: false }, phut: 60 }); }
   E.setCfg({ ip: false, ipMode: 'proxy' }); H.open = open1;
   // ---- chế độ chạy + lọc acc ----
   const A = E.state().accs; A.forEach((a, k) => E.setAcc(a.id, { reg: k < 4 ? 'can' : 'ok' }));

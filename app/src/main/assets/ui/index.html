@@ -134,6 +134,24 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <p class="mu">Có thẻ: vạn → KNB thường. Không thẻ: vạn → KNB khóa. Thẻ cần nhân vật cấp 100 và tài khoản ≥ 3 ngày.</p></div>
     <div class="row"><label><input type="checkbox" id="cHb"> Mở Hồng Bao / Đại Hồng Bao</label></div>
     <div class="row"><label><input type="checkbox" id="cUt"> Ủy thác cuối nhóm (bỏ tick = đăng xuất)</label></div></div>
+  <div class="card"><h2>👥 Tổ đội · 📬 Thư · 📮 Acc chính · 🎄 Giáng Sinh</h2>
+    <div class="row"><label><input type="checkbox" data-k="toDoi"> <span><b>Tự tổ đội</b>: các acc đang mở cùng nhóm (tối đa 8, chung tab) vào chung 1 tổ — ô đầu là trưởng tổ, chỉ nhận lời mời của người cùng nhóm</span></label></div>
+    <div class="row"><label><input type="checkbox" data-k="thu"> <span><b>Tự nhận đồ trong thư</b> rồi bấm <b>Mặc đồ tốt</b> của game</span></label></div>
+    <hr>
+    <div class="row"><label><input type="checkbox" data-k="gui.on"> <span><b>Gửi về acc chính</b> (trước khi ủy thác, Thư thường ≤ 10 món/thư, hỏi xác nhận phải đúng tên)</span></label></div>
+    <div class="row">Tên nhân vật acc chính <input class="w" data-k="gui.to" placeholder="tên nhân vật nhận" autocapitalize="off"></div>
+    <div class="row"><label><input type="checkbox" data-k="gui.knb"> <span>KNB thường, giữ lại</span></label> <input type="number" data-k="gui.giu" min="0" style="width:80px"> KNB</div>
+    <div class="row"><label><input type="checkbox" data-k="gui.pho"> <span>Đồ phổ (bộ HK chung: Hồng Ảnh, An Bang, Định Quốc, Thiên Hoàng…)</span></label></div>
+    <div class="row"><label><input type="checkbox" data-k="gui.hkmp"> <span>Đồ HKMP (Hoàng Kim môn phái 80–99)</span></label></div>
+    <div class="row"><label><input type="checkbox" data-k="gui.bk"> <span>Đồ Bạch Kim (tên có chữ "Bạch Kim")</span></label></div>
+    <div class="row">Thêm món theo tên <input class="w" data-k="gui.them" placeholder="vd: Tinh Hồng Bảo Thạch, Huyền Tinh (cách nhau dấu phẩy)"></div>
+    <p class="mu">Món đang mặc không gửi; món khóa 🔒 tự mở khóa trước; món khóa vĩnh viễn / Kỳ Trân Các không gửi được thì bỏ và ghi lý do. Nhân vật cần có phái mới gửi thư được.</p>
+    <hr>
+    <div class="row"><label><input type="checkbox" data-k="gs.on"> <span><b>Đổi quà Giáng Sinh</b> (cấp ≥ 30)</span></label></div>
+    <div class="row"><label><input type="checkbox" data-k="gs.xanh"> <span>Mỗi ngày ghép + tặng 40 Khăn Xanh (mua Khăn Choàng Xanh bằng lượng), giữ lại</span></label> <input type="number" data-k="gs.keepVan" min="0" style="width:80px"> vạn</div>
+    <div class="row"><label><input type="checkbox" data-k="gs.hop"> <span>Nhận mốc điểm + Hộp Quà Ông Già Noel</span></label></div>
+    <div class="row"><label><input type="checkbox" data-k="gs.do"> <span>Khăn Đỏ (tốn KNB): ép</span></label> <input type="number" data-k="gs.n" min="1" max="200" style="width:60px"> cái, giá Khăn Choàng Đỏ ≤ <input type="number" data-k="gs.giaMax" min="1" style="width:60px"> KNB</div>
+  </div>
   <div class="card"><h2>Điện thoại</h2>
     <div class="row"><label><input type="checkbox" id="cAwake"> Giữ màn hình sáng khi đang chạy</label></div>
     <p class="mu" id="pinTip">Nên tắt "Tối ưu pin" cho app (Cài đặt › Ứng dụng › Võ Lâm Lười › Pin › Không hạn chế) để Android không đóng ô game.</p></div>

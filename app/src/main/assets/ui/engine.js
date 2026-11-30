@@ -9,7 +9,8 @@
     ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
     phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
     tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [],
-    ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
+    toDoi: false, thu: false, gui: { on: false, to: '', knb: true, giu: 0, pho: true, hkmp: true, bk: true, them: '' }, gs: { on: false, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 },
+      ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
     cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca' });                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
   const FAC = { kim: ['Thiếu Lâm', 'Thiên Vương'], moc: ['Đường Môn', 'Ngũ Độc'], thuy: ['Nga My', 'Thúy Yên'], hoa: ['Thiên Nhẫn', 'Cái Bang'], tho: ['Côn Lôn', 'Võ Đang'] };
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
@@ -147,15 +148,29 @@
         }
         if (cfg.hb) { const h = await sCmd(i, 'hbAll', null, T('hb', 120000)); chk(); log(`${acc.user}: Hồng Bao ${h.ok ? 'xong' : 'lỗi: ' + (h.err || '?')}`); }
       }
+      if (cfg.thu) { set('nhận thư + mặc đồ'); const r = await vCmd(i, 'nhanThu', { mac: true }, T('thu', 180000)); chk(); log(`${acc.user}: thư — ${r.ok ? r.msg : 'lỗi: ' + (r.why || '?')}`); }
+      if (cfg.gs && cfg.gs.on) { set('Giáng Sinh'); const r = await vCmd(i, 'giangSinh', { ...cfg.gs }, T('gs', 300000)); chk(); log(`${acc.user}: 🎄 Giáng Sinh — ${r.ok ? (r.msg || r.skip) : 'lỗi: ' + (r.why || '?')}`); }
       if (ptOn()) { set('phái / tiềm năng / kỹ năng'); await phatTrien(i, acc); chk(); }
       set('đang chơi', '');
-      let ptAt = now();
+      let ptAt = now(), tdAt = 0, tdMsg = '';
       while (now() < ctx.deadline) {
         chk(); await sleep(Math.min(T('tick', 5000), Math.max(10, ctx.deadline - now())));
+        if (cfg.toDoi && now() - tdAt >= T('toDoi', 30000)) {   // tự tổ đội: các acc đang mở cùng nhóm (≤ 8) vào chung 1 tổ, trưởng tổ = ô đầu tiên
+          tdAt = now(); const ten = x => x && x.phase === 'ingame' && ((x.status && x.status.name) || x.ten);
+          const team = slots.filter(ten).map(ten).slice(0, 8);
+          const r = await vCmd(i, 'toDoi', { team, leader: team[0] || '' }, T('toDoiCmd', 30000)); chk();
+          if (r.ten && slots[i]) slots[i].ten = r.ten;   // tên nhân vật của ô (để các ô khác biết mà mời / nhận lời)
+          const m = r.ok ? (r.msg || '') : 'lỗi: ' + (r.why || '?'); if (m && m !== tdMsg) { tdMsg = m; log(`${acc.user}: tổ đội — ${m}`); }
+        }
         if (ptOn() && now() - ptAt >= T('ptGap', 10 * 60e3) && ctx.deadline - now() > 60e3) { ptAt = now(); set('phái / tiềm năng / kỹ năng'); await phatTrien(i, acc); set('đang chơi'); }   // lên cấp trong lúc chơi → cộng tiếp
       }
       }
       chk();
+      if (!chiDk && cfg.gui && cfg.gui.on && cfg.gui.to) {   // gửi KNB + đồ chọn về acc chính trước khi ủy thác
+        set('gửi về acc chính'); const g = cfg.gui;
+        const r = await vCmd(i, 'guiChinh', { to: g.to, knb: !!g.knb, giu: g.giu | 0, pho: !!g.pho, hkmp: !!g.hkmp, bk: !!g.bk, them: String(g.them || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean) }, T('gui', 300000)); chk();
+        log(`${acc.user}: 📮 ${r.ok ? (r.msg || r.skip) : 'gửi về acc chính lỗi: ' + (r.why || '?')}`);
+      }
       if (cfg.uyThac) {
         set('ủy thác');
         await sCmd(i, 'prepExit', null, T('prep', 5000)); chk();

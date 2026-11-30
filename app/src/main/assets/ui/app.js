@@ -146,6 +146,14 @@
     if (vpn) { const inf = vpnInfo(); $('#vpnInfo').innerHTML = inf.ok ? `✓ ${E(inf.msg || 'OpenVPN sẵn sàng')}` : `<span class="bad">⚠ ${E(inf.why)}</span>`;
       const L = c.vpnList || []; $('#tVpn').innerHTML = L.length ? '<tr><th>Xoay</th><th>Cấu hình VPN</th><th></th></tr>' + L.map(v => `<tr><td><input type="checkbox" data-vid="${E(v.id)}" ${v.on ? 'checked' : ''}></td><td>${E(v.name)}</td><td><button data-vtry="${E(v.id)}">Nối thử</button></td></tr>`).join('') : '<tr><td class="mu">Chưa có cấu hình — bấm "Thêm tệp .ovpn" hoặc "Đọc lại danh sách".</td></tr>'; }
   }
+  // ---- ô cài đặt gắn theo data-k (đường dẫn trong cfg, vd "gui.to"); gs.keepVan = gs.keep / 10.000 ----
+  const getK = (c, k) => k === 'gs.keepVan' ? Math.round(((c.gs || {}).keep || 0) / 1e4) : k.split('.').reduce((o, x) => (o == null ? o : o[x]), c);
+  function setK(k, v) {
+    const c = eng.state().cfg; if (k === 'gs.keepVan') { k = 'gs.keep'; v = Math.max(0, +v || 0) * 1e4; }
+    const [a, b] = k.split('.'); if (!b) return eng.setCfg({ [a]: v }); eng.setCfg({ [a]: { ...(c[a] || {}), [b]: v } });
+  }
+  for (const el of $$('[data-k]')) el.onchange = () => setK(el.dataset.k, el.type === 'checkbox' ? el.checked : el.type === 'number' ? (+el.value || 0) : el.value.trim());
+  function renderK(S) { for (const el of $$('[data-k]')) { if (document.activeElement === el) continue; const v = getK(S.cfg, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; } }
   let proxyDirty = false;
   $('#cIp').onchange = async e => { const on = e.target.checked, vpn = eng.state().cfg.ipMode !== 'proxy';
     if (on && !vpn && !eng.parseProxies($('#cProxy').value).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); }
@@ -189,7 +197,7 @@
     eng.setCfg({ knList: [...old, ...add] }); $('#knMsg').textContent = `quét được ${r.list.length} kỹ năng (thêm ${add.length})${r.free != null ? ` · còn ${r.free} điểm` : ''} — sắp xếp lại thứ tự bằng ↑`; render(true); };
   bind('#cPhaiOn', 'phaiOn'); bind('#cTnOn', 'tnOn'); bind('#cKnOn', 'knOn');
   function renderCfg(S) {
-    const c = S.cfg; renderPt(S); renderIp(S);
+    const c = S.cfg; renderPt(S); renderIp(S); renderK(S);
     for (const r of $$('input[name=cheDo]')) r.checked = r.value === (c.cheDo || 'day-du');
     $('#cDkUt').checked = !!c.dkUyThac; $('#cDkUt').disabled = c.cheDo !== 'dang-ky'; $('#cLoc').value = c.locAcc || 'tatca'; $('#cLoc').disabled = c.cheDo === 'dang-ky';
     chips($('#cNhom'), [3, 4, 5, 6, 7, 8], c.nhom, v => eng.setCfg({ nhom: v }));
