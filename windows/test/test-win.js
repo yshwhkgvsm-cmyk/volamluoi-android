@@ -33,6 +33,23 @@ const r = vp.importFiles([path.join(tmp, 'VN 1.ovpn'), path.join(tmp, 'rac.txt')
 chk(r.ok && r.added === 1 && /rac\.txt/.test(r.note), 'thêm .ovpn: nhận 1 tệp, báo tệp rác');
 chk(JSON.stringify(vp.list()) === '[{"id":"vll-VN_1","name":"VN_1"}]' && fs.readFileSync(path.join(tmp, 'data/vpn/vll-VN_1.auth'), 'utf8') === 'vpnu\nvpnp\n', 'danh sách VPN + lưu tài khoản VPN');
 
+console.log('— VPN Gate (phần thuần)');
+const G = require('../vpngate');
+const cfgB64 = Buffer.from('dev tun\nproto tcp\nremote 219.100.37.1 443\ncipher AES-128-CBC\nauth-user-pass\n<ca>\nX\n</ca>\n').toString('base64');
+const csv = '*vpn_servers\r\n#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\r\n'
+  + ['vpn1,1.1.1.10,500,10,100,Japan,JP,5,1,1,1,2weeks,op,,' + cfgB64, 'vpn2,2.2.2.20,900,10,100,Korea Republic of,KR,5,1,1,1,2weeks,op,,' + cfgB64, 'vpn3,3.3.3.30,800,10,100,Viet Nam,VN,5,1,1,1,2weeks,op,,' + cfgB64, 'vpn4,4.4.4.40,999,10,100,United States,US,5,1,1,1,2weeks,op,,' + cfgB64, 'rac,khongphaiip,1'].join('\r\n') + '\r\n*\r\n';
+const L = G.parseList(csv);
+chk(L.length === 4 && L[0].cc === 'JP' && L[0].ovpn === cfgB64, 'đọc danh sách VPN Gate (bỏ dòng hỏng), có cấu hình OpenVPN');
+const t = 1e12;
+chk(G.pickOrder(L, { cc: ['VN', 'JP'], now: t }).map(s => s.ip).join() === '3.3.3.30,1.1.1.10,4.4.4.40,2.2.2.20', 'chọn theo nước ưu tiên, cùng nhóm thì điểm cao trước');
+chk(G.pickOrder(L, { cc: ['VN', 'JP'], now: t, bad: { '3.3.3.30': t + 1 }, used: { '1.1.1.10': t - 3600e3, '4.4.4.40': t - 25 * 3600e3 } }).map(s => s.ip).join() === '4.4.4.40,2.2.2.20', 'bỏ máy lỗi gần đây + IP đã dùng trong 24 giờ');
+const J = [['a', '219.100.37.10', 900], ['b', '219.100.37.11', 800], ['c', '219.100.37.12', 700], ['d', '106.1.1.5', 600], ['e', '106.1.1.6', 500]].map(([h, ip, sc]) => ({ host: h, ip, score: sc, cc: 'JP' }));
+chk(G.pickOrder(J, { cc: ['JP'], now: t }).map(s => s.host).join('') === 'adbec', 'cùng nước: xen kẽ các cụm máy (/24) để lần thử kế không rơi cùng cụm');
+chk(G.pickOrder(J, { cc: ['JP'], now: t, used: { '219.100.37.244': t - 60e3, '219.100.37.11': t - 60e3 }, egress: { '219.100.37.10': '219.100.37.244' } }).map(s => s.host).join('') === 'cde', 'bỏ máy vừa dùng + máy mà IP ra Internet lần trước đã dùng trong 24 giờ (lỗi thấy khi thử thật)');
+const oc = G.ovpnCfg(cfgB64, '2.6.12', { routes: ['113.161.22.9'] });
+chk(/^#auth-user-pass/m.test(oc) && /data-ciphers .*AES-128-CBC/.test(oc) && /disable-dco/.test(oc) && /tls-cipher DEFAULT:@SECLEVEL=0/.test(oc), 'cấu hình OpenVPN 2.6: thêm data-ciphers AES-128-CBC, tắt DCO (như Mộ Binh)');
+chk(/route 113\.161\.22\.9 255\.255\.255\.255 net_gateway/.test(oc) && /connect-timeout 15/.test(oc) && /<ca>\r\nX\r\n<\/ca>/.test(oc), 'giữ đường RDP, giới hạn thời gian nối, giữ chứng chỉ');
+chk(!/data-ciphers /.test(G.ovpnCfg(cfgB64, '2.4.9')) && G.ovpnCfg(Buffer.from('rac').toString('base64'), '2.6') === '', 'OpenVPN 2.4 không thêm data-ciphers; cấu hình hỏng → bỏ');
 console.log('— main.js với Electron giả');
 const calls = [], views = [];
 const mkWc = id => ({ id, url: '', zoom: 1, js: [], input: [], destroyed: false, handlers: {},

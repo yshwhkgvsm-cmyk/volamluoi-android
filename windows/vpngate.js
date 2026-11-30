@@ -27,12 +27,24 @@ function parseList(txt) {
   }
   return out;
 }
-// nước ưu tiên trước (theo thứ tự nhập), cùng nhóm thì điểm cao trước; bỏ máy lỗi gần đây và IP đã dùng trong 24 giờ
+const net24 = ip => String(ip).split('.').slice(0, 3).join('.');
+// Thứ tự thử: nước ưu tiên trước (theo thứ tự nhập); trong cùng nước xen kẽ các cụm máy (/24) để 2 lần liền không rơi cùng cụm, mỗi cụm điểm cao trước.
+// Bỏ: máy lỗi gần đây, máy vừa dùng trong 24 giờ, máy mà IP ra Internet lần trước của nó đã dùng trong 24 giờ (thử thật: cụm 219.100.37.x của Nhật
+// dùng chung 1 dải IP ra Internet → khác máy chủ nhưng có thể ra trùng IP).
 function pickOrder(list, o) {
   o = o || {};
-  const pref = (o.cc || []).map(x => String(x).toUpperCase()), bad = o.bad || {}, used = o.used || {}, now = o.now || Date.now();
+  const pref = (o.cc || []).map(x => String(x).toUpperCase()), bad = o.bad || {}, used = o.used || {}, eg = o.egress || {}, now = o.now || Date.now();
   const rank = s => { const i = pref.indexOf(s.cc); return i < 0 ? (o.onlyPref && pref.length ? -1 : pref.length) : i; };
-  return list.filter(s => rank(s) >= 0 && !(bad[s.ip] > now) && !(used[s.ip] && now - used[s.ip] < H24)).sort((a, b) => rank(a) - rank(b) || b.score - a.score);
+  const fresh = ip => !(ip && used[ip] && now - used[ip] < H24);
+  const ok = list.filter(s => rank(s) >= 0 && !(bad[s.ip] > now) && fresh(s.ip) && fresh(eg[s.ip]));
+  const out = [], byRank = {};
+  for (const s of ok) (byRank[rank(s)] = byRank[rank(s)] || []).push(s);
+  for (const r of Object.keys(byRank).map(Number).sort((a, b) => a - b)) {
+    const groups = {}; for (const s of byRank[r]) (groups[net24(s.ip)] = groups[net24(s.ip)] || []).push(s);
+    const gs = Object.values(groups).map(g => g.sort((a, b) => b.score - a.score)).sort((a, b) => b[0].score - a[0].score);
+    for (let k = 0; gs.some(g => g.length > k); k++) for (const g of gs) if (g[k]) out.push(g[k]);
+  }
+  return out;
 }
 function verNum(v) { const m = /(\d+)\.(\d+)/.exec(String(v || '')); return m ? +m[1] + +m[2] / 1000 : 0; }
 // Cấu hình VPN Gate (SoftEther) dùng AES-128-CBC + SHA1: OpenVPN 2.5+ phải thêm data-ciphers, 2.6+ tắt DCO mới nối được.
@@ -74,10 +86,11 @@ function createGate(o) {
 
   // trạng thái: IP đã dùng (24 giờ), máy lỗi (tạm bỏ)
   const SF = path.join(dataDir, 'vpngate-state.json');
-  let st = { used: {}, bad: {} };
+  let st = { used: {}, bad: {}, egress: {} };
   try { st = { ...st, ...JSON.parse(fs.readFileSync(SF, 'utf8')) }; } catch {}
   const saveSt = () => { try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(SF, JSON.stringify(st)); } catch {} };
   const prune = () => { const t = now(); for (const k in st.used) if (t - st.used[k] > H24) delete st.used[k]; for (const k in st.bad) if (st.bad[k] < t) delete st.bad[k]; };
+  const usedRecently = ip => !!(ip && st.used[ip] && now() - st.used[ip] < H24);
 
   async function publicIp() {
     for (const u of ['https://api.ipify.org', 'https://ipv4.icanhazip.com', 'https://ifconfig.me/ip', 'http://api.ipify.org']) { const t = await get(u, 6000); const m = t && /\b(\d{1,3}(?:\.\d{1,3}){3})\b/.exec(t); if (m) return m[1]; }
@@ -209,14 +222,17 @@ function createGate(o) {
     const base = await publicIp() || cur;
     const all = await list();
     if (!all.length) return { ok: false, why: 'không tải được danh sách máy chủ VPN Gate (vpngate.net)' };
-    const order = pickOrder(all, { cc: opt.cc || ['VN', 'JP', 'KR', 'TH'], bad: st.bad, used: st.used, now: now() }).slice(0, opt.max || 10);
+    if (cur) st.used[cur] = st.used[cur] || now();   // IP đang dùng (vừa chạy xong nhóm) không được ra lại
+    const order = pickOrder(all, { cc: opt.cc || ['VN', 'JP', 'KR', 'TH'], bad: st.bad, used: st.used, egress: st.egress, now: now() }).slice(0, opt.max || 12);
     if (!order.length) return { ok: false, why: 'hết máy chủ VPN Gate chưa dùng trong 24 giờ' };
     const tries = [];
     for (const s of order) {
       log(`[VPN Gate] thử ${s.cc} ${s.ip} (${s.host})`);
-      const r = await tryServer(s, cur || base, opt);
-      if (r.ok) { st.used[r.ip] = now(); saveSt(); log(`[VPN Gate] ✓ ${s.cc} ${s.ip} qua ${r.via} → IP ${r.ip}`); return { ...r, server: s.ip, cc: s.cc, host: s.host, before: cur || base, tries }; }
-      st.bad[s.ip] = now() + 2 * 3600e3; tries.push(`${s.cc} ${s.ip}: ${r.why}`); log(`[VPN Gate] ✗ ${s.ip}: ${r.why}`);
+      let r = await tryServer(s, cur || base, opt);
+      if (r.ok) st.egress[s.ip] = r.ip;
+      if (r.ok && (usedRecently(r.ip) || r.ip === base)) { await off(); st.used[s.ip] = now(); r = { ok: false, why: `ra IP ${r.ip} đã dùng trong 24 giờ` }; }
+      if (r.ok) { st.used[s.ip] = now(); st.used[r.ip] = now(); saveSt(); log(`[VPN Gate] ✓ ${s.cc} ${s.ip} qua ${r.via} → IP ${r.ip}`); return { ...r, server: s.ip, cc: s.cc, host: s.host, before: cur || base, tries }; }
+      if (!st.used[s.ip] || now() - st.used[s.ip] > 60e3) st.bad[s.ip] = now() + 2 * 3600e3; tries.push(`${s.cc} ${s.ip}: ${r.why}`); log(`[VPN Gate] ✗ ${s.ip}: ${r.why}`);
       if (r.skip && /admin|chưa cài/.test(r.why) && opt.l2tp === false) break;
     }
     saveSt();

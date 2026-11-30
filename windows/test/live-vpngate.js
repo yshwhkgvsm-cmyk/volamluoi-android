@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const { createGate } = require('../vpngate');
-const WANT = +(process.env.VLL_WANT || 5), ROUNDS = +(process.env.VLL_ROUNDS || 6), L2TP = process.env.VLL_L2TP === '1';
+const WANT = +(process.env.VLL_WANT || 6), ROUNDS = +(process.env.VLL_ROUNDS || 8), L2TP = process.env.VLL_L2TP === '1';
 const out = [];
 const log = m => { const s = new Date().toISOString().slice(11, 19) + ' ' + m; console.log(s); out.push(s); };
 (async () => {
@@ -14,7 +14,7 @@ const log = m => { const s = new Date().toISOString().slice(11, 19) + ' ' + m; c
   const ips = new Set([goc]); let ok = 0, tried = 0; const rows = [];
   for (let k = 1; k <= ROUNDS; k++) {
     const t0 = Date.now();
-    const r = await gate.next({ cc: ['JP', 'KR', 'VN', 'TH', 'US'], max: 8, l2tp: L2TP });
+    const r = await gate.next({ cc: ['JP', 'KR', 'VN', 'TH', 'US'], max: 12, l2tp: L2TP });
     tried++;
     const sec = Math.round((Date.now() - t0) / 1000);
     if (r.ok) {
