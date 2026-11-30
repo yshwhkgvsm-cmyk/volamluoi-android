@@ -76,12 +76,20 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <div class="row"><label><input type="checkbox" id="cLap"> Hết danh sách thì chạy lại từ nhóm đầu</label></div>
     <div class="row">Chờ vào game tối đa <input type="number" id="cVao" min="1" max="30"> phút / acc</div></div>
   <div class="card"><h2>🌐 Đổi IP (proxy / OpenVPN)</h2>
-    <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN</option></select></div>
+    <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN (tệp .ovpn của bạn)</option><option value="gate">VPN Gate (tự lấy máy chủ miễn phí)</option></select></div>
     <div class="row"><label><input type="checkbox" id="cIpLoi"> <span>Gặp lỗi → đổi IP ngay rồi <b>chạy lại các acc lỗi</b></span></label></div>
-    <div id="vpnBox">
+    <div id="vpnCommon">
       <div class="mu" id="vpnInfo"></div>
       <div class="row"><label><input type="checkbox" id="cVpnStart"> Đổi VPN ngay khi bắt đầu chạy</label></div>
       <div class="row">Sau đó cứ mỗi <input type="number" id="cVpnN" min="1" max="100"> acc đổi 1 lần <span class="mu">(đổi lúc giữa 2 nhóm)</span></div>
+    </div>
+    <div id="gateBox">
+      <div class="row">Nước ưu tiên <input class="w" id="cGateCc" placeholder="VN,JP,KR,TH" autocapitalize="characters"></div>
+      <div class="row"><button class="b p" id="gateTry">🔌 Thử đổi VPN Gate</button><button class="b" id="gateOff">Ngắt VPN</button></div>
+      <div class="mu" id="gateMsg"></div>
+      <p class="mu">Tự tải danh sách máy chủ vpngate.net (miễn phí), nối OpenVPN trước, lỗi thì L2TP của Windows. Mỗi lần đổi phải ra IP mới chưa dùng trong 24 giờ (game cho 3 acc mới / IP / 24 giờ). Máy chủ tình nguyện nên đôi khi chậm hoặc rớt.</p>
+    </div>
+    <div id="vpnBox">
       <table class="tb" id="tVpn"></table>
       <div class="row"><input class="w" id="vpnUser" placeholder="tên đăng nhập VPN (nếu .ovpn cần)" autocapitalize="off"><input class="w" id="vpnPass" type="password" placeholder="mật khẩu VPN"></div>
       <div class="row"><button class="b p" id="vpnAdd">📥 Thêm tệp .ovpn</button><button class="b" id="vpnRe">Đọc lại danh sách</button><button class="b" id="vpnOff">Ngắt VPN</button></div>

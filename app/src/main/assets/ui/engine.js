@@ -9,7 +9,7 @@
     ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
     phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
     tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [],
-    ipMode: 'proxy', vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
+    ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
     cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca' });                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
   const FAC = { kim: ['Thiếu Lâm', 'Thiên Vương'], moc: ['Đường Môn', 'Ngũ Độc'], thuy: ['Nga My', 'Thúy Yên'], hoa: ['Thiên Nhẫn', 'Cái Bang'], tho: ['Côn Lôn', 'Võ Đang'] };
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
@@ -42,8 +42,10 @@
     const saveAccs = () => save('vll.accs', accs), saveCfg = () => save('vll.cfg', cfg), saveCyc = () => save('vll.cycle', cyc);
     const run = { on: false, round: 0, batch: 0, batches: 0, deadline: 0, start: 0, stopReq: false, ip: '', proxy: '' };
     const proxyList = () => { let t = ''; try { t = cfg.proxyEnc ? host.dec(cfg.proxyEnc) : ''; } catch {} return parseProxies(t).filter(p => !p.bad); };
-    const isVpn = () => cfg.ipMode === 'vpn';
-    const ipList = () => isVpn() ? (cfg.vpnList || []).filter(v => v && v.on && v.id).map(v => ({ id: v.id, name: v.name, label: v.name || v.id, vpn: true })) : proxyList();
+    const isVpn = () => cfg.ipMode === 'vpn' || cfg.ipMode === 'gate';
+    const gateCc = () => String(cfg.gateCc || '').toUpperCase().split(/[^A-Z]+/).filter(x => /^[A-Z]{2}$/.test(x)).slice(0, 20);
+    // VPN Gate: 1 mục duy nhất — mỗi lần gọi, máy tự lấy máy chủ VPN Gate mới (IP chưa dùng trong 24 giờ)
+    const ipList = () => cfg.ipMode === 'gate' ? [{ id: 'gate', gate: true, cc: gateCc(), name: 'VPN Gate', label: 'VPN Gate', vpn: true }] : isVpn() ? (cfg.vpnList || []).filter(v => v && v.on && v.id).map(v => ({ id: v.id, name: v.name, label: v.name || v.id, vpn: true })) : proxyList();
     const setVpn = v => host.vpn ? Promise.resolve(host.vpn(v)).then(r => r || { ok: false, why: 'không có kết quả' }) : Promise.resolve({ ok: false, why: 'máy này chưa hỗ trợ OpenVPN' });
     const setIp = p => isVpn() ? setVpn(p) : setProxy(p);
     const setProxy = p => host.proxy ? Promise.resolve(host.proxy(p)).then(r => r || { ok: false, why: 'không có kết quả' }) : Promise.resolve({ ok: false, why: 'app chưa hỗ trợ proxy' });
@@ -54,7 +56,8 @@
         const idx = (b + k) % L.length, p = L[idx]; if (bad.has(p.label)) continue;
         if (!p.vpn && /^socks/.test(p.scheme) && p.user) { bad.add(p.label); log(`proxy ${idx + 1} (${p.label}): SOCKS có mật khẩu WebView không dùng được — dùng proxy HTTP`); continue; }
         const r = await setIp(p); if (stopped()) return { ok: false, why: 'đã dừng' };
-        if (r.ok) { run.ip = r.ip; run.proxy = `${idx + 1}/${L.length} ${p.label}`; emit(); return { ok: true, ip: r.ip, idx, p }; }
+        if (r.ok) { run.ip = r.ip; run.proxy = p.gate ? `VPN Gate ${r.cc || ''} ${r.server || ''}`.trim() : `${idx + 1}/${L.length} ${p.label}`; emit(); return { ok: true, ip: r.ip, idx, p: p.gate ? { ...p, label: `VPN Gate ${r.cc || ''} ${r.server || ''} qua ${r.via || '?'}` } : p }; }
+        if (p.gate) { log(`❌ VPN Gate: ${r.why || 'lỗi'}`); return { ok: false, why: 'VPN Gate: ' + (r.why || 'lỗi') }; }
         bad.add(p.label); log(`❌ ${p.vpn ? 'VPN' : 'proxy'} ${idx + 1} (${p.label}): ${r.why || 'lỗi'} → thử ${p.vpn ? 'VPN' : 'proxy'} kế`);
       }
       return { ok: false, why: isVpn() ? 'mọi VPN đều lỗi' : 'mọi proxy đều lỗi' };
@@ -165,7 +168,7 @@
       const badProxy = new Set();
       if (cfg.ip && !ipList().length) { log(isVpn() ? '❌ bật Đổi IP (OpenVPN) nhưng chưa tick VPN nào' : '❌ bật Đổi IP nhưng danh sách proxy trống'); run.on = false; emit(); return; }
       const chiDk = cfg.cheDo === 'dang-ky';
-      log(`▶ bắt đầu${chiDk ? ' — CHỈ ĐĂNG KÝ NHANH' + (cfg.dkUyThac ? ' + ủy thác ngay' : '') : ''}: nhóm ${cfg.nhom} acc${cfg.ip ? (isVpn() ? ` · đổi OpenVPN ${cfg.vpnStart ? 'ngay khi bắt đầu, ' : ''}mỗi ${cfg.vpnN} acc (${ipList().length} VPN)` : ` / 1 IP (${proxyList().length} proxy)`) : ''}, chạy ${cfg.phut} phút/nhóm${cfg.dangKy ? ', đăng ký nhanh' : ''}${cfg.taoNv ? ', tạo nhân vật hệ Hỏa Nữ' : ''}${cfg.uyThac ? ', ủy thác cuối nhóm' : ''}`);
+      log(`▶ bắt đầu${chiDk ? ' — CHỈ ĐĂNG KÝ NHANH' + (cfg.dkUyThac ? ' + ủy thác ngay' : '') : ''}: nhóm ${cfg.nhom} acc${cfg.ip ? (isVpn() ? ` · đổi ${cfg.ipMode === 'gate' ? 'VPN Gate (' + gateCc().join(',') + ')' : 'OpenVPN'} ${cfg.vpnStart ? 'ngay khi bắt đầu, ' : ''}mỗi ${cfg.vpnN} acc (${ipList().length} VPN)` : ` / 1 IP (${proxyList().length} proxy)`) : ''}, chạy ${cfg.phut} phút/nhóm${cfg.dangKy ? ', đăng ký nhanh' : ''}${cfg.taoNv ? ', tạo nhân vật hệ Hỏa Nữ' : ''}${cfg.uyThac ? ', ủy thác cuối nhóm' : ''}`);
       try {
         do {
           run.round++;

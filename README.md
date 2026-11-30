@@ -1,4 +1,4 @@
-# Võ Lâm Lười 1.4.0 — Android + Windows (VPS)
+# Võ Lâm Lười 1.5.0 — Android + Windows (VPS)
 
 Hai bản dùng chung bảng điều khiển và phần chạy trong game. App chạy game https://volamidle.pages.dev trong nhiều ô (WebView), dùng lại phần chạy trong game của **LuoiSpeed V1.0 (V11.20.1)**, thêm:
 
@@ -6,6 +6,7 @@ Hai bản dùng chung bảng điều khiển và phần chạy trong game. App c
 - **Đổi IP bằng OpenVPN**: đổi VPN ngay khi bắt đầu, sau đó cứ mỗi N acc (mặc định 3) đổi 1 lần (đổi lúc giữa 2 nhóm); acc nào lỗi (đăng ký / đăng nhập / ô bị đóng) → đổi VPN ngay rồi chạy lại các acc lỗi. Xoay vòng các cấu hình .ovpn đã tick; cấu hình nối không được → thử cái kế.
   - Android: cần app **OpenVPN for Android** (de.blinkt.openvpn). Lần đầu bấm OK cho phép Võ Lâm Lười điều khiển. Thêm tệp .ovpn ngay trong app (kèm tên/mật khẩu VPN nếu tệp cần).
   - Windows VPS: cần **OpenVPN** cho Windows (có OpenVPN GUI). Mở app bằng *Run as administrator* → app tự chạy openvpn.exe (ổn định nhất); không có quyền admin → nhờ OpenVPN GUI. Mỗi lần nối app tự thêm đường riêng cho IP đang Remote Desktop vào → **không bị văng khỏi VPS** khi VPN bật.
+- **VPN Gate (chỉ bản Windows)**: chọn Kiểu *VPN Gate* — app tự tải danh sách máy chủ miễn phí vpngate.net (như module Mộ Binh), nối OpenVPN trước, lỗi thì L2TP của Windows; mỗi lần đổi phải ra **IP mới chưa dùng trong 24 giờ** (không nối lại máy vừa dùng, bỏ máy ra trùng IP). Đã thử thật trên máy Windows của GitHub: 8/8 lần đổi thành công, 8 IP khác nhau, ngắt xong về IP gốc (workflow *Thu VPN Gate that*).
 - **Đổi IP theo nhóm (proxy)**: mỗi nhóm (vd 3 acc) dùng 1 proxy riêng — nhóm 1 → proxy 1, nhóm 2 → proxy 2… Đổi lúc mọi ô đã đóng, kiểm IP xong mới mở nhóm. Proxy chết → tự dùng proxy kế. Hết proxy → dừng hoặc chạy IP thật (tùy chọn).
 - **Xoay nhóm như LuoiSpeed**: mỗi nhóm 3–8 acc, chạy 1–180 phút/nhóm → ủy thác → đóng → nhóm kế. Có thể lặp lại từ đầu.
 - **Đăng ký nhanh**: acc chưa có thì tự bấm "Đăng Ký" ở màn chào, điền tài khoản + mật khẩu.
@@ -46,7 +47,7 @@ Khóa ký `app/vll.jks` (mật khẩu `vllandroid`) cố định → bản build
 | Thay `require('electron')` bằng cầu nối Android | `tools/electron-shim.js`, `tools/bundle.js` |
 | Bảng điều khiển + bộ xoay nhóm | `app/src/main/assets/ui/` (`engine.js` = điều phối) |
 | Android (Java) | `app/src/main/java/vn/hungle/vll/` (`OpenVpnMan.java` = điều khiển OpenVPN for Android qua AIDL) |
-| Windows (Electron) | `windows/` (`main.js`, `vpn-win.js` = OpenVPN Windows); CI chép `ui/` + `vll-game.js` vào khi build |
+| Windows (Electron) | `windows/` (`main.js`, `vpn-win.js` = OpenVPN Windows, `vpngate.js` = VPN Gate); CI chép `ui/` + `vll-game.js` vào khi build |
 
 ## Giới hạn
 - Cần **Android 8+** và **Android System WebView / Chrome bản mới** (có hồ sơ nhiều tài khoản). Máy cũ báo cảnh báo ở đầu app.

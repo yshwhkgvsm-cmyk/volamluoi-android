@@ -135,6 +135,13 @@ function fakeHost(behave) {
   ok(sw >= 3 && vOrder[vOrder.length - 1] === 'vpn:ngắt', `đổi theo mỗi 6 acc + khi lỗi (${sw} lần), xong thì ngắt VPN`);
   E.resetToday(); vOrder.length = 0; E.setCfg({ vpnStart: false, vpnN: 3, ipLoi: false }); delete beh.con2; E.start(); while (E.state().run.on) await sleep(1000);
   ok(vOrder[0].startsWith('open:') && vOrder.filter(x => /^vpn:VN/.test(x) && x !== 'vpn:VN-chet').length === 3, `không đổi lúc bắt đầu, mỗi 3 acc đổi 1 lần → 12 acc đổi 3 lần: ${vOrder.filter(x => /^vpn/.test(x)).join(' ')}`);
+  // ---- VPN Gate: mỗi lần đổi máy tự lấy máy chủ mới; 1 lần lỗi không làm "hết VPN" ----
+  let gN = 0; const gCalls = [];
+  H.vpn = v => { gCalls.push(v ? (v.gate ? 'gate:' + v.cc.join('') : v.name) : 'ngắt'); if (!v) return { ok: true, ip: '45.45.45.45' }; gN++; return gN === 2 ? { ok: false, why: 'thử 12 máy chủ VPN Gate đều lỗi' } : { ok: true, ip: '219.100.37.' + gN, cc: 'JP', server: '1.2.3.' + gN, via: 'OpenVPN' }; };
+  E.resetToday(); vOrder.length = 0; E.setCfg({ ipMode: 'gate', gateCc: 'jp, kr', vpnStart: true, vpnN: 3, ipLoi: false, ipHet: 'that' }); E.start(); while (E.state().run.on) await sleep(1000);
+  ok(gCalls[0] === 'gate:JPKR' && vOrder[1].startsWith('open:'), 'VPN Gate: đổi ngay khi bắt đầu, gửi nước ưu tiên JP,KR: ' + gCalls.slice(0, 3).join(' '));
+  ok(gCalls.filter(x => x.startsWith('gate')).length === 4 && gCalls[gCalls.length - 1] === 'ngắt', `12 acc, mỗi 3 acc đổi → 4 lần gọi VPN Gate (1 lần lỗi → chạy IP thật nhóm đó), xong ngắt: ${gCalls.join(' ')}`);
+  ok(E.state().logs.some(l => /VPN Gate JP 1\.2\.3\.1 qua OpenVPN\) → IP 219\.100\.37\.1/.test(l)) && E.state().logs.some(l => /VPN Gate: thử 12 máy chủ/.test(l)), 'nhật ký ghi máy chủ VPN Gate + IP, và lý do lỗi');
   E.setCfg({ ip: false, ipMode: 'proxy' }); H.open = open1;
   // ---- chế độ chạy + lọc acc ----
   const A = E.state().accs; A.forEach((a, k) => E.setAcc(a.id, { reg: k < 4 ? 'can' : 'ok' }));

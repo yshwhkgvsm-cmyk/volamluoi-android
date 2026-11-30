@@ -1,4 +1,4 @@
-/* Võ Lâm Lười Android — phần chạy trong game. Gói tự động từ LuoiSpeed V1.0 (V11.20.1) + phần Android. 2026-11-29 */
+/* Võ Lâm Lười Android — phần chạy trong game. Gói tự động từ LuoiSpeed V1.0 (V11.20.1) + phần Android. 2026-11-30 */
 (function () {
 'use strict';
 if (window.top !== window || window.__vllGame) return; window.__vllGame = 1;

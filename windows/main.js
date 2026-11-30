@@ -4,7 +4,8 @@
 'use strict';
 const { app, BaseWindow, WebContentsView, ipcMain, session, net, safeStorage, powerSaveBlocker, dialog, shell, Menu } = require('electron');
 const fs = require('fs'), path = require('path');
-const { createVpn } = require('./vpn-win');
+const { createVpn, rdpPeers } = require('./vpn-win');
+const { createGate } = require('./vpngate');
 
 const GAME_URL = 'https://volamidle.pages.dev/', GAME_ORIGIN = 'https://volamidle.pages.dev';
 const MAX_SLOTS = 8, NAV_H = 34;
@@ -15,7 +16,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
-let win, uiView, navView, mode = 'ui', curProxy = null, vpn;
+let win, uiView, navView, mode = 'ui', curProxy = null, vpn, gate, gateOn = false;
 const slots = Array.from({ length: MAX_SLOTS }, (_, i) => ({ i, view: null, creds: 'null', part: '' }));
 const usedParts = new Set();
 const blockers = {};
@@ -177,6 +178,7 @@ const H = {
   setProxy: (id, j) => { setProxyAll(parseProxy(j)).then(r => proxyDone(id, r), e => proxyDone(id, { ok: false, why: e.message })); },
   checkProxy: (id, j) => { const p = parseProxy(j); if (!p) return proxyDone(id, { ok: false, why: 'proxy sai dạng' }); checkIp(p).then(r => proxyDone(id, r)); },
   vpnInfo: () => JSON.stringify(vpn.info()),
+  gateInfo: () => JSON.stringify(gateInfoCache || { ok: false, why: 'đang kiểm OpenVPN…' }),
   vpnList: id => proxyDone(id, { ok: true, list: vpn.list() }),
   vpnImport: async (id, j) => {
     let o = {}; try { o = JSON.parse(j) || {}; } catch { }
@@ -187,6 +189,12 @@ const H = {
   vpnSet: async (id, j) => {
     let v = null; try { v = JSON.parse(j); } catch { }
     if (curProxy) await setProxyAll(null);
+    if (v && v.gate) {   // VPN Gate: tự lấy máy chủ mới, IP chưa dùng trong 24 giờ
+      try { await vpn.disconnect(); } catch { }
+      const r = await gate.next({ cc: Array.isArray(v.cc) && v.cc.length ? v.cc : ['VN', 'JP', 'KR', 'TH'] }).catch(e => ({ ok: false, why: 'VPN Gate lỗi: ' + e.message }));
+      gateOn = !!r.ok; return proxyDone(id, r);
+    }
+    if (gateOn || !v) { try { await gate.off(); } catch { } gateOn = false; }
     proxyDone(id, await vpn.set(v));
   }
 };
@@ -206,6 +214,9 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   vpn = createVpn({ dataDir: app.getPath('userData'), checkIp: () => checkIp(null), log: m => toUi(`console.log(${JSON.stringify(m)})`) });
   try { await vpn.init(); } catch { }
+  const netstat = () => new Promise(res => require('child_process').execFile('netstat', ['-n', '-p', 'TCP'], { windowsHide: true, timeout: 15000 }, (e, so) => res(rdpPeers(String(so || '')))));
+  gate = createGate({ dataDir: app.getPath('userData'), log: m => toUi(`console.log(${JSON.stringify(m)})`), rdpRoutes: () => process.platform === 'win32' ? netstat() : Promise.resolve([]) });
+  gate.info().then(i => { gateInfoCache = i; }).catch(() => { });
   win = new BaseWindow({ width: 1366, height: 820, title: `Võ Lâm Lười Windows ${app.getVersion()}`, backgroundColor: '#000000', icon: path.join(__dirname, 'icon.png') });
   const prefUi = { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false };
   uiView = new WebContentsView({ webPreferences: { ...prefUi, partition: 'persist:vll-ui' } });
@@ -223,10 +234,10 @@ app.whenReady().then(async () => {
   layout();
 });
 
-let quitting = false;
+let quitting = false, gateInfoCache = null;
 app.on('before-quit', e => {
   if (quitting || !vpn) return;
   e.preventDefault(); quitting = true;
-  Promise.race([vpn.disconnect(), new Promise(r => setTimeout(r, 6000))]).finally(() => app.quit());   // tắt app → ngắt VPN
+  Promise.race([Promise.all([vpn.disconnect(), gate ? gate.off() : null]), new Promise(r => setTimeout(r, 8000))]).finally(() => app.quit());   // tắt app → ngắt VPN
 });
 app.on('window-all-closed', () => app.quit());

@@ -41,6 +41,7 @@
 
   // ---- tab ----
   for (const b of $$('nav button')) b.onclick = () => { for (const x of $$('nav button')) x.classList.toggle('on', x === b); for (const s of $$('section')) s.classList.toggle('on', s.id === b.dataset.t); render(true); };
+  if (call('platform') !== 'windows') { const g = document.querySelector('#cIpMode option[value=gate]'); if (g) g.remove(); }
   if (call('platform') === 'windows') { document.title = 'Võ Lâm Lười Windows'; $('#plat').textContent = 'Windows VPS'; const t = $('#pinTip'); if (t) t.textContent = 'Trên VPS: tắt chế độ ngủ của Windows; thu nhỏ cửa sổ vẫn chạy. Đổi VPN cần OpenVPN (có OpenVPN GUI) — mở app bằng Run as administrator để app tự chạy openvpn.exe.'; }
   if (call('multiProfile') === 'false') $('#warn').innerHTML = '<div class="banner">⚠ WebView của máy chưa hỗ trợ nhiều hồ sơ — không chạy được nhiều acc cùng lúc. Hãy cập nhật <b>Android System WebView</b> / Chrome trên CH Play.</div>';
 
@@ -111,7 +112,12 @@
     if (r.ok) eng.setCfg({ vpnList: (r.list || []).map(v => ({ id: v.id, name: v.name, on: old[v.id] ? !!old[v.id].on : true })) });
     $('#vpnMsg').innerHTML = r.ok ? E(msg || `${(r.list || []).length} cấu hình VPN`) : `<span class="bad">${E(r.why)}</span>`; render(true);
   }
-  $('#cIpMode').onchange = e => { eng.setCfg({ ipMode: e.target.value }); render(true); if (e.target.value === 'vpn' && !(eng.state().cfg.vpnList || []).length) vpnReload(); };
+  $('#cIpMode').onchange = e => { eng.setCfg({ ipMode: e.target.value }); if (e.target.value === 'gate' && eng.state().cfg.vpnN > 3) eng.setCfg({ vpnN: 3 }); render(true); if (e.target.value === 'vpn' && !(eng.state().cfg.vpnList || []).length) vpnReload(); };
+  $('#cGateCc').onchange = e => eng.setCfg({ gateCc: e.target.value });
+  $('#gateTry').onclick = async e => { e.target.disabled = true; $('#gateMsg').textContent = 'đang tìm máy chủ VPN Gate… (có thể tới 2–3 phút)';
+    const r = await host.vpn({ id: 'gate', gate: true, cc: String(eng.state().cfg.gateCc || '').toUpperCase().split(/[^A-Z]+/).filter(Boolean) }); e.target.disabled = false;
+    $('#gateMsg').innerHTML = r.ok ? `<span class="ok">✓ ${E(r.before || '?')} → IP ${E(r.ip)}</span> (${E(r.cc || '')} ${E(r.server || '')} qua ${E(r.via || '?')})` : `<span class="bad">✗ ${E(r.why)}</span>${r.tries ? '<br>' + r.tries.slice(0, 6).map(E).join('<br>') : ''}`; };
+  $('#gateOff').onclick = async e => { e.target.disabled = true; const r = await host.vpn(null); e.target.disabled = false; $('#gateMsg').innerHTML = r.ok ? `đã ngắt · IP ${E(r.ip || '?')}` : `<span class="bad">${E(r.why)}</span>`; };
   $('#cIpLoi').onchange = e => eng.setCfg({ ipLoi: e.target.checked });
   $('#cVpnStart').onchange = e => eng.setCfg({ vpnStart: e.target.checked });
   $('#cVpnN').onchange = e => eng.setCfg({ vpnN: Math.max(1, +e.target.value | 0) });
@@ -124,17 +130,20 @@
   $('#tVpn').onclick = async e => { const b = e.target.closest('[data-vtry]'); if (!b) return; const v = (eng.state().cfg.vpnList || []).find(x => x.id === b.dataset.vtry); b.disabled = true; b.textContent = 'đang nối…';
     const r = await host.vpn(v); b.disabled = false; b.textContent = 'Nối thử'; $('#vpnMsg').innerHTML = r.ok ? `${E(v.name)} → <span class="ok">IP ${E(r.ip)}</span>` : `<span class="bad">${E(v.name)}: ${E(r.why)}</span>`; };
   function renderIp(S) {
-    const c = S.cfg, vpn = c.ipMode === 'vpn';
+    const c = S.cfg, gate = c.ipMode === 'gate', vpn = c.ipMode === 'vpn';
+    $('#vpnCommon').style.display = vpn || gate ? '' : 'none'; $('#gateBox').style.display = gate ? '' : 'none';
+    if (document.activeElement !== $('#cGateCc')) $('#cGateCc').value = c.gateCc || 'VN,JP,KR,TH';
+    if (gate) { let inf = null; try { inf = JSON.parse(call('gateInfo') || 'null'); } catch { } $('#vpnInfo').innerHTML = !inf ? '<span class="bad">⚠ VPN Gate hiện chỉ có ở bản Windows</span>' : inf.ok ? `✓ ${E(inf.msg)}` : `<span class="bad">⚠ ${E(inf.why || inf.msg)}</span>`; }
     $('#cIpMode').value = c.ipMode || 'proxy'; $('#cIpLoi').checked = c.ipLoi !== false; $('#cVpnStart').checked = c.vpnStart !== false;
     if (document.activeElement !== $('#cVpnN')) $('#cVpnN').value = c.vpnN || 3;
-    $('#vpnBox').style.display = vpn ? '' : 'none'; $('#proxyBox').style.display = vpn ? 'none' : '';
+    $('#vpnBox').style.display = vpn ? '' : 'none'; $('#proxyBox').style.display = vpn || gate ? 'none' : '';
     if (vpn) { const inf = vpnInfo(); $('#vpnInfo').innerHTML = inf.ok ? `✓ ${E(inf.msg || 'OpenVPN sẵn sàng')}` : `<span class="bad">⚠ ${E(inf.why)}</span>`;
       const L = c.vpnList || []; $('#tVpn').innerHTML = L.length ? '<tr><th>Xoay</th><th>Cấu hình VPN</th><th></th></tr>' + L.map(v => `<tr><td><input type="checkbox" data-vid="${E(v.id)}" ${v.on ? 'checked' : ''}></td><td>${E(v.name)}</td><td><button data-vtry="${E(v.id)}">Nối thử</button></td></tr>`).join('') : '<tr><td class="mu">Chưa có cấu hình — bấm "Thêm tệp .ovpn" hoặc "Đọc lại danh sách".</td></tr>'; }
   }
   let proxyDirty = false;
-  $('#cIp').onchange = async e => { const on = e.target.checked, vpn = eng.state().cfg.ipMode === 'vpn';
+  $('#cIp').onchange = async e => { const on = e.target.checked, vpn = eng.state().cfg.ipMode !== 'proxy';
     if (on && !vpn && !eng.parseProxies($('#cProxy').value).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); }
-    if (on && vpn && !(eng.state().cfg.vpnList || []).some(v => v.on)) { e.target.checked = false; return toast('Thêm / tick ít nhất 1 cấu hình VPN trước'); }
+    if (on && vpn && eng.state().cfg.ipMode === 'vpn' && !(eng.state().cfg.vpnList || []).some(v => v.on)) { e.target.checked = false; return toast('Thêm / tick ít nhất 1 cấu hình VPN trước'); }
     eng.setCfg({ ip: on }); if (on && eng.state().cfg.nhom > 3 && await hoi(vpn ? 'Đặt mỗi nhóm 3 acc (đổi VPN mỗi 3 acc)?' : 'Đặt mỗi nhóm 3 acc / 1 IP?')) eng.setCfg({ nhom: 3, vpnN: 3 }); render(true); };
   $('#cIpHet').onchange = e => { eng.setCfg({ ipHet: e.target.value }); };
   $('#cProxy').oninput = () => { proxyDirty = true; render(true); };
