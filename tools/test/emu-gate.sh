@@ -12,10 +12,12 @@ adb shell pm grant vn.hungle.vll android.permission.POST_NOTIFICATIONS 2>/dev/nu
 ( while true; do
     adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
     X=$(adb shell cat /sdcard/u.xml 2>/dev/null)
+    C=$(echo "$X" | grep -o '<node[^>]*checkable="true" checked="false"[^>]*>' | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
+    if [ -n "$C" ]; then read x1 y1 x2 y2 <<<$(echo "$C" | grep -o '[0-9]*' | tr '\n' ' '); echo "[tick ô] $(echo "$X" | grep -o 'text="I trust[^"]*"')"; adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 )); sleep 1; continue; fi
     B=$(echo "$X" | grep -o '<node[^>]*\(resource-id="android:id/button1"\|text="OK"\|text="Allow"\|text="ALLOW"\|text="Ok"\)[^>]*>' | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
     if [ -n "$B" ]; then
       read x1 y1 x2 y2 <<<$(echo "$B" | grep -o '[0-9]*' | tr '\n' ' ')
-      echo "[bấm hộp hỏi] $(echo "$X" | grep -o 'text="[^"]\{3,60\}"' | head -3 | tr '\n' ' ')"
+      echo "[bấm hộp hỏi] $(echo "$X" | grep -o 'text="[^"]\{3,60\}"' | head -2 | tr '\n' ' ')"; sleep 2
       adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 ))
     fi
     sleep 2
