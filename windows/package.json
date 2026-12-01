@@ -1,7 +1,7 @@
 {
   "name": "volamluoi-windows",
   "productName": "VoLamLuoi",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Võ Lâm Lười Windows (VPS): xoay nhóm acc, đăng ký nhanh, tạo nhân vật, ủy thác, đổi IP bằng proxy / OpenVPN",
   "author": "Hung Le",
   "license": "UNLICENSED",
@@ -18,7 +18,7 @@
     "appId": "vn.hungle.vll.windows",
     "productName": "VoLamLuoi",
     "artifactName": "VoLamLuoi-Windows-${version}-${arch}.${ext}",
-    "files": ["game.json", "main.js", "vpn-win.js", "vpngate.js", "preload-ui.js", "preload-game.js", "nav.html", "icon.png", "ui/**", "game/**"],
+    "files": ["game.json", "main.js", "vpn-win.js", "vpngate.js", "proxy-relay.js", "preload-ui.js", "preload-game.js", "nav.html", "icon.png", "ui/**", "game/**"],
     "directories": { "output": "dist" },
     "win": {
       "target": [{ "target": "zip", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],

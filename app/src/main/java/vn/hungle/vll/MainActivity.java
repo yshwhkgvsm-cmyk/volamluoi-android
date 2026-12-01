@@ -317,7 +317,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void checkProxy(final String id, final String json) {
             ProxyMan.P p = ProxyMan.parse(json);
             if (p == null) { proxyDone(id, ProxyMan.err("proxy sai dạng")); return; }
-            ProxyMan.check(p, r -> proxyDone(id, r));
+            ProxyMan.check(p, r -> proxyDone(id, r), true);
         }
         // ---- OpenVPN (app "OpenVPN for Android") ----
         @JavascriptInterface public String vpnInfo() { return vpn().info(); }

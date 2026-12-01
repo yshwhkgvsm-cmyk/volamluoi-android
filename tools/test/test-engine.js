@@ -219,6 +219,22 @@ function fakeHost(behave) {
     E2.setCfg({ ip: false, knOn: true, knPhai: { shaolin: { duong: 'Côn', routes: { 'Côn': [{ ten: 'Thiếu Lâm Côn Pháp', max: 20 }], 'Quyền': [{ ten: 'Thiếu Lâm Quyền Pháp', max: 20 }] } }, emei: { duong: 'Kiếm', routes: { 'Kiếm': [] } } } });
     E2.resetToday(); E2.start(); await sleep(1000); while (E2.state().run.on) await sleep(1000);
     const pa = (H2.pt || []).slice(-1)[0]; ok(pa && JSON.stringify(pa[1].kn.phai) === JSON.stringify({ shaolin: [{ ten: 'Thiếu Lâm Côn Pháp', max: 20 }] }), 'kỹ năng theo phái: gửi đúng đường đang chọn (Thiếu Lâm › Côn), bỏ đường trống');
+    // [1.8.1] SOCKS5 có user:pass (như Volamluoi Proxy) + nhóm qua proxy chỉ 4 acc
+    {
+      const Q = E2.parseProxies('103.1.2.3:1080:u1:p@ss\nsocks5://u2:p2@9.8.7.6:1080\nhttp://5.5.5.5:80', 'socks5');
+      ok(Q[0].scheme === 'socks5' && Q[0].user === 'u1' && Q[0].pass === 'p@ss' && Q[1].scheme === 'socks5' && Q[2].scheme === 'http', 'kiểu mặc định SOCKS5: ip:port:user:pass → socks5 có mật khẩu; dòng ghi http:// vẫn là HTTP');
+      ok(E2.parseProxies('1.2.3.4:8080:u:p')[0].scheme === 'http', 'bản cũ (không chọn kiểu) vẫn hiểu là HTTP như trước');
+      const got = []; H2.proxy = p => { got.push(p ? p.scheme + ':' + (p.user || '') : 'máy'); net.push(p ? 'proxy' : 'máy'); return p ? { ok: true, ip: '103.9.9.9' } : { ok: true, ip: '45.45.45.45' }; };
+      H2.dec = s => s === 'ENC' ? 'abc123' : s === 'PX5' ? '103.1.2.3:1080:u1:p@ss' : '';
+      H2.send = oSend;   // bỏ lỗi giả của ls2
+      E2.setCfg({ ip: true, ipMode: 'xen', proxyEnc: 'PX5', pxKieu: 'socks5', nhomPx: 4, knOn: false });
+      E2.resetToday(); net.length = 0; opens.length = 0; E2.start(); while (E2.state().run.on) await sleep(1000);
+      const L5 = E2.state().logs.join('\n');
+      ok(got.includes('socks5:u1') && !/không dùng được/.test(L5), 'SOCKS5 có user:pass được dùng (không còn bị từ chối)');
+      const sizes = []; let cur = null; for (const [u, n] of opens) { if (!cur || cur.n !== n) { cur = { n, c: 0 }; sizes.push(cur); } cur.c++; }
+      ok(sizes.map(x => x.n + x.c).join(',') === 'máy8,proxy4,máy8,proxy4', 'nhóm IP máy 8 acc, nhóm proxy chỉ 4 acc: ' + sizes.map(x => x.n + x.c).join(','));
+      ok(Object.keys(E2.state().cyc.done).length === 24, 'vẫn chạy hết 24 acc');
+    }
   }
   console.log(`\n${pass}/${pass + fail} đạt`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

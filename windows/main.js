@@ -6,6 +6,7 @@ const { app, BaseWindow, WebContentsView, ipcMain, session, net, safeStorage, po
 const fs = require('fs'), path = require('path');
 const { createVpn, rdpPeers } = require('./vpn-win');
 const { createGate } = require('./vpngate');
+const RELAY = require('./proxy-relay');   // [1.8.1] SOCKS5 có user:pass (như Volamluoi Proxy): Chromium không tự xác thực SOCKS5 → cổng nội bộ 127.0.0.1
 
 // bản: không có game.json = Võ Lâm Lười (volamidle.pages.dev, như cũ); game.json { name, url } = bản khác (VLL Luan Pham)
 const GAME = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'game.json'), 'utf8')); } catch { return {}; } })();
@@ -61,8 +62,16 @@ function nextSlot() {
 }
 
 // ---------- ô game ----------
-async function applyProxy(ses, p) {
-  await ses.setProxy(p ? { proxyRules: `${p.scheme || 'http'}://${p.host}:${p.port}`, proxyBypassRules: '<local>' } : { mode: 'direct' });
+const relays = {};   // main = ô game · chk = nút Kiểm tra proxy (không cắt kết nối ô game)
+async function viaRelay(p, which = 'main') {
+  if (!p || !/^socks/.test(p.scheme || '') || !p.user) return p;
+  const px = { type: 'socks5', host: p.host, port: p.port, user: p.user, pass: p.pass }, key = JSON.stringify(px), R0 = relays[which];
+  if (!R0) relays[which] = { r: await RELAY.createRelay(px), key }; else if (key !== R0.key) { R0.r.set(px); R0.key = key; }
+  return { scheme: 'socks5', host: '127.0.0.1', port: relays[which].r.port };
+}
+async function applyProxy(ses, p, which) {
+  const q = await viaRelay(p, which);
+  await ses.setProxy(q ? { proxyRules: `${q.scheme || 'http'}://${q.host}:${q.port}`, proxyBypassRules: '<local>' } : { mode: 'direct' });
   try { await ses.closeAllConnections(); } catch { }
 }
 async function openSlot(i, creds) {
@@ -124,9 +133,9 @@ function get(url, ses, p) {
     rq.end();
   });
 }
-async function checkIp(p) {
+async function checkIp(p, which) {
   const ses = session.fromPartition('vll-check');
-  await applyProxy(ses, p);
+  await applyProxy(ses, p, which);
   let last = 'không rõ';
   for (const u of IP_URLS) {
     try {
@@ -182,7 +191,7 @@ const H = {
     if (!r.canceled && r.filePath) { fs.writeFileSync(r.filePath, String(text || '')); H.toast('Đã lưu ' + r.filePath); }
   },
   setProxy: (id, j) => { setProxyAll(parseProxy(j)).then(r => proxyDone(id, r), e => proxyDone(id, { ok: false, why: e.message })); },
-  checkProxy: (id, j) => { const p = parseProxy(j); if (!p) return proxyDone(id, { ok: false, why: 'proxy sai dạng' }); checkIp(p).then(r => proxyDone(id, r)); },
+  checkProxy: (id, j) => { const p = parseProxy(j); if (!p) return proxyDone(id, { ok: false, why: 'proxy sai dạng' }); checkIp(p, 'chk').then(r => proxyDone(id, r)); },
   vpnInfo: () => JSON.stringify(vpn.info()),
   gateInfo: () => JSON.stringify(gateInfoCache || { ok: false, why: 'đang kiểm OpenVPN…' }),
   vpnList: id => proxyDone(id, { ok: true, list: vpn.list() }),

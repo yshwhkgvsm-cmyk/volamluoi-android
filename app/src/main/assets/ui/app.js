@@ -48,7 +48,7 @@
   if (call('kind') === 'speed') {
     const sm = document.querySelector('header h1 small'); if (sm) sm.innerHTML = '<span id="plat">' + E($('#plat').textContent) + '</span> · 8 acc/nhóm · IP máy ↔ proxy · thẻ GD → KNB · ủy thác';
     if (!localStorage.getItem('vll.cfg')) eng.setCfg({ nhom: 8, phut: 3, ipMode: 'xen', ipHet: 'dung', ipLoi: true, dangKy: false, taoNv: true, knb: true, the: true, theKhong: 'giu', hb: true, uyThac: true, uyKhiXong: true,
-      toDoi: true, thu: true, gs: { on: true, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 }, phaiOn: true, tnOn: true, knOn: true });
+      pxKieu: 'socks5', toDoi: true, thu: true, gs: { on: true, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 }, phaiOn: true, tnOn: true, knOn: true });
   }
   if (call('platform') === 'windows') { document.title = (call('brand') || 'Võ Lâm Lười') + ' Windows'; $('#plat').textContent = 'Windows VPS'; const t = $('#pinTip'); if (t) t.textContent = 'Trên VPS: tắt chế độ ngủ của Windows; thu nhỏ cửa sổ vẫn chạy. Đổi VPN cần OpenVPN (có OpenVPN GUI) — mở app bằng Run as administrator để app tự chạy openvpn.exe.'; }
   if (call('multiProfile') === 'false') $('#warn').innerHTML = '<div class="banner">⚠ WebView của máy chưa hỗ trợ nhiều hồ sơ — không chạy được nhiều acc cùng lúc. Hãy cập nhật <b>Android System WebView</b> / Chrome trên CH Play.</div>';
@@ -144,7 +144,7 @@
     const r = await host.vpn(v); b.disabled = false; b.textContent = 'Nối thử'; $('#vpnMsg').innerHTML = r.ok ? `${E(v.name)} → <span class="ok">IP ${E(r.ip)}</span>` : `<span class="bad">${E(v.name)}: ${E(r.why)}</span>`; };
   function renderIp(S) {
     const c = S.cfg, gate = c.ipMode === 'gate', vpn = c.ipMode === 'vpn';
-    $('#vpnCommon').style.display = vpn || gate ? '' : 'none'; $('#xenTip').style.display = c.ipMode === 'xen' ? '' : 'none'; $('#gateBox').style.display = gate ? '' : 'none';
+    $('#vpnCommon').style.display = vpn || gate ? '' : 'none'; $('#xenTip').style.display = $('#xenPx').style.display = c.ipMode === 'xen' ? '' : 'none'; $('#cNhomPx').checked = (c.nhomPx | 0) === 4; $('#gateBox').style.display = gate ? '' : 'none';
     if (document.activeElement !== $('#cGateCc')) $('#cGateCc').value = c.gateCc || 'VN,JP,KR,TH';
     if (gate) { let inf = null; try { inf = JSON.parse(call('gateInfo') || 'null'); } catch { } $('#vpnInfo').innerHTML = !inf ? '<span class="bad">⚠ app chưa hỗ trợ VPN Gate</span>' : inf.ok ? `✓ ${E(inf.msg)}` : `<span class="bad">⚠ ${E(inf.why || inf.msg)}</span>`; }
     $('#cIpMode').value = c.ipMode || 'proxy'; $('#cIpLoi').checked = c.ipLoi !== false; $('#cVpnStart').checked = c.vpnStart !== false;
@@ -163,9 +163,10 @@
   function renderK(S) { for (const el of $$('[data-k]')) { if (document.activeElement === el) continue; const v = getK(S.cfg, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; } }
   let proxyDirty = false;
   $('#cIp').onchange = async e => { const on = e.target.checked, vpn = ['vpn', 'gate'].includes(eng.state().cfg.ipMode), xen = eng.state().cfg.ipMode === 'xen';
-    if (on && !vpn && !eng.parseProxies($('#cProxy').value).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); }
+    if (on && !vpn && !eng.parseProxies($('#cProxy').value, eng.state().cfg.pxKieu).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); }
     if (on && vpn && eng.state().cfg.ipMode === 'vpn' && !(eng.state().cfg.vpnList || []).some(v => v.on)) { e.target.checked = false; return toast('Thêm / tick ít nhất 1 cấu hình VPN trước'); }
     eng.setCfg({ ip: on }); if (on && !xen && eng.state().cfg.nhom > 3 && await hoi(vpn ? 'Đặt mỗi nhóm 3 acc (đổi VPN mỗi 3 acc)?' : 'Đặt mỗi nhóm 3 acc / 1 IP?')) eng.setCfg({ nhom: 3, vpnN: 3 }); render(true); };
+  $('#cNhomPx').onchange = e => { eng.setCfg({ nhomPx: e.target.checked ? 4 : 0 }); };
   $('#cIpHet').onchange = e => { eng.setCfg({ ipHet: e.target.value }); };
   $('#cProxy').oninput = () => { proxyDirty = true; render(true); };
   $('#cProxy').onchange = () => { const t = $('#cProxy').value.trim(); const enc = t ? call('enc', t) : ''; if (t && !enc) return toast('không mã hóa được danh sách proxy'); eng.setCfg({ proxyEnc: enc }); proxyDirty = false; render(true); };
@@ -224,7 +225,7 @@
     chips($('#cNhom'), [3, 4, 5, 6, 7, 8], c.nhom, v => eng.setCfg({ nhom: v }));
     $('#cIp').checked = !!c.ip; $('#cIpHet').value = c.ipHet || 'dung';
     if (document.activeElement !== $('#cProxy') && !proxyDirty) { $('#cProxy').value = c.proxyEnc ? (call('dec', c.proxyEnc) || '') : ''; }
-    const L = eng.parseProxies($('#cProxy').value), good = L.filter(x => !x.bad).length, badL = L.filter(x => x.bad);
+    const L = eng.parseProxies($('#cProxy').value, eng.state().cfg.pxKieu), good = L.filter(x => !x.bad).length, badL = L.filter(x => x.bad);
     $('#cProxyInfo').innerHTML = `${good} proxy hợp lệ${badL.length ? ` · <span class="bad">${badL.length} dòng lỗi: ${E(badL[0].bad)}</span>` : ''}${good && S.accs.length ? ` · ${Math.ceil(S.accs.filter(a => !a.off).length / c.nhom)} nhóm / lượt` : ''}`;
     chips($('#cPhutQ'), [1, 2, 3, 5, 10, 15, 30, 60, 90, 120, 180], c.phut, v => eng.setCfg({ phut: v }), v => v + "'");
     for (const [s, k] of [['#cLap', 'lap'], ['#cDk', 'dangKy'], ['#cTao', 'taoNv'], ['#cKnb', 'knb'], ['#cHb', 'hb'], ['#cUt', 'uyThac'], ['#cThe', 'the']]) $(s).checked = !!c[k];

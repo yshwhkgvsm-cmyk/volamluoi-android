@@ -79,6 +79,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div class="card"><h2>🌐 Đổi IP (proxy / OpenVPN)</h2>
     <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN (tệp .ovpn của bạn)</option><option value="gate">VPN Gate (tự lấy máy chủ miễn phí)</option><option value="xen">IP máy ↔ 1 proxy cố định (xen kẽ mỗi nhóm)</option></select></div>
     <p class="mu" id="xenTip" style="display:none">Nhóm 1 chạy bằng IP máy → nhóm 2 qua proxy (dòng đầu danh sách) → nhóm 3 IP máy… để tránh kẹt acc. Acc lỗi thử lại 1 lần sau 5 giây bằng mạng còn lại. Chạy xong trả máy về IP máy.</p>
+    <div class="row" id="xenPx" style="display:none"><label><input type="checkbox" id="cNhomPx"> <span>Nhóm qua proxy <b>chỉ chạy 4 acc</b> (đề phòng proxy lỗi — ít acc bị kẹt; nhóm IP máy vẫn chạy đủ số acc mỗi nhóm)</span></label></div>
     <div class="row"><label><input type="checkbox" id="cIpLoi"> <span>Gặp lỗi → đổi IP ngay rồi <b>chạy lại các acc lỗi</b></span></label></div>
     <div id="vpnCommon">
       <div class="mu" id="vpnInfo"></div>
@@ -99,7 +100,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     </div>
     <div id="proxyBox">
     <p class="mu">Nhóm 1 → proxy 1, nhóm 2 → proxy 2… (hết danh sách thì quay lại đầu). Đổi IP lúc mọi ô đã đóng; kiểm IP xong mới mở nhóm. Đặt <b>số acc mỗi nhóm = 3</b> để 3 acc / 1 IP.</p>
-    <textarea id="cProxy" placeholder="Mỗi dòng 1 proxy:&#10;1.2.3.4:8080&#10;1.2.3.4:8080:user:pass&#10;user:pass@proxy.vn:3128&#10;socks5://5.6.7.8:1080" autocapitalize="off" spellcheck="false"></textarea>
+    <div class="row">Dòng không ghi kiểu là <select data-k="pxKieu"><option value="http">HTTP</option><option value="socks5">SOCKS5 (như Volamluoi Proxy)</option></select> <span class="mu">SOCKS5 có user:pass dùng được (app tự mở cổng nội bộ)</span></div>
+    <textarea id="cProxy" placeholder="Mỗi dòng 1 proxy:&#10;1.2.3.4:8080&#10;1.2.3.4:8080:user:pass&#10;user:pass@proxy.vn:3128&#10;socks5://user:pass@5.6.7.8:1080" autocapitalize="off" spellcheck="false"></textarea>
     <div class="mu" id="cProxyInfo"></div>
     <div class="row">Proxy lỗi hết thì <select id="cIpHet"><option value="dung">dừng chạy</option><option value="that">chạy bằng IP thật</option></select></div>
     <div class="row"><button class="b" id="cProxyTest">Kiểm tra proxy</button></div><div id="cProxyRes" class="mu"></div>

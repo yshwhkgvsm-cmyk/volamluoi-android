@@ -28,8 +28,9 @@ import java.util.regex.Pattern;
 final class ProxyMan {
     static final class P {
         String scheme = "http", host = "", user = "", pass = "";
-        int port;
-        String rule() { return scheme + "://" + host + ":" + port; }
+        int port, relay;   // relay > 0: SOCKS5 có user:pass → đi qua cổng nội bộ 127.0.0.1:relay (SocksRelay)
+        boolean socksAuth() { return scheme.startsWith("socks") && !user.isEmpty(); }
+        String rule() { return relay > 0 ? "socks5://127.0.0.1:" + relay : scheme + "://" + host + ":" + port; }
     }
 
     /** Proxy đang dùng (để trả lời khi proxy hỏi tài khoản). */
@@ -61,6 +62,14 @@ final class ProxyMan {
         try {
             if (p == null) { cur = null; ProxyController.getInstance().clearProxyOverride(ex, after); return; }
             cur = p;
+            if (p.socksAuth()) {   // [1.8.1] SOCKS5 user:pass (như Volamluoi Proxy) → cổng nội bộ
+                new Thread(() -> {
+                    try { p.relay = SocksRelay.use(p.host, p.port, p.user, p.pass); }
+                    catch (Exception e) { act.main.post(() -> cb.done(err("không mở được cổng SOCKS5 nội bộ: " + e.getMessage()))); return; }
+                    act.main.post(() -> { try { ProxyController.getInstance().setProxyOverride(new ProxyConfig.Builder().addProxyRule(p.rule()).build(), ex, after); } catch (Exception e) { cb.done(err("không đặt được proxy: " + e.getMessage())); } });
+                }).start();
+                return;
+            }
             ProxyConfig cfg = new ProxyConfig.Builder().addProxyRule(p.rule()).build();
             ProxyController.getInstance().setProxyOverride(cfg, ex, after);
         } catch (Exception e) {
@@ -69,7 +78,9 @@ final class ProxyMan {
     }
 
     /** Hỏi IP công khai qua proxy p (null = đường thật). Chạy luồng riêng. */
-    static void check(final P p, final Done cb) {
+    static void check(final P p, final Done cb) { check(p, cb, false); }
+    /** onlyCheck = true: nút Kiểm tra proxy → dùng cổng nội bộ riêng, không đụng proxy đang chạy. */
+    static void check(final P p, final Done cb, final boolean onlyCheck) {
         new Thread(() -> {
             String last = "không rõ";
             for (String u : new String[]{"http://api.ipify.org", "http://ipv4.icanhazip.com", "http://ifconfig.me/ip"}) {
@@ -78,8 +89,9 @@ final class ProxyMan {
                     Proxy px = Proxy.NO_PROXY;
                     if (p != null) {
                         boolean socks = p.scheme.startsWith("socks");
-                        px = new Proxy(socks ? Proxy.Type.SOCKS : Proxy.Type.HTTP, new InetSocketAddress(p.host, p.port));
-                        if (socks && !p.user.isEmpty()) {
+                        if (socks && !p.user.isEmpty() && p.relay <= 0) { try { p.relay = onlyCheck ? SocksRelay.check(p.host, p.port, p.user, p.pass) : SocksRelay.use(p.host, p.port, p.user, p.pass); } catch (Exception ignored) { } }
+                        px = new Proxy(socks ? Proxy.Type.SOCKS : Proxy.Type.HTTP, p.relay > 0 ? new InetSocketAddress("127.0.0.1", p.relay) : new InetSocketAddress(p.host, p.port));
+                        if (socks && !p.user.isEmpty() && p.relay <= 0) {
                             final String us = p.user, pw = p.pass;
                             Authenticator.setDefault(new Authenticator() {
                                 @Override protected PasswordAuthentication getPasswordAuthentication() { return new PasswordAuthentication(us, pw.toCharArray()); }
