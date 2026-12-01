@@ -44,6 +44,12 @@
   for (const b of $$('nav button')) b.onclick = () => { for (const x of $$('nav button')) x.classList.toggle('on', x === b); for (const s of $$('section')) s.classList.toggle('on', s.id === b.dataset.t); render(true); };
   if (typeof H.gateInfo !== 'function') { const g = document.querySelector('#cIpMode option[value=gate]'); if (g) g.remove(); const b = $('#preTao3'); if (b) b.remove(); }
   { const br = call('brand'); if (br && br !== 'Võ Lâm Lười') { $('#brand').textContent = br; document.title = br; const t = $('#pinTip'); if (t) t.textContent = t.textContent.replace('Võ Lâm Lười', br); } }   // bản VLL Luan Pham
+  // [LuoiSpeed] bản LuoiSpeed / LuoiSpeed LuanPham: lần đầu mở → cài sẵn 8 acc/nhóm, 3 phút, IP máy ↔ proxy, chỉ ủy thác khi quà/KNB + Hồng Bao xong
+  if (call('kind') === 'speed') {
+    const sm = document.querySelector('header h1 small'); if (sm) sm.innerHTML = '<span id="plat">' + E($('#plat').textContent) + '</span> · 8 acc/nhóm · IP máy ↔ proxy · thẻ GD → KNB · ủy thác';
+    if (!localStorage.getItem('vll.cfg')) eng.setCfg({ nhom: 8, phut: 3, ipMode: 'xen', ipHet: 'dung', ipLoi: true, dangKy: false, taoNv: true, knb: true, the: true, theKhong: 'giu', hb: true, uyThac: true, uyKhiXong: true,
+      toDoi: true, thu: true, gs: { on: true, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 }, phaiOn: true, tnOn: true, knOn: true });
+  }
   if (call('platform') === 'windows') { document.title = (call('brand') || 'Võ Lâm Lười') + ' Windows'; $('#plat').textContent = 'Windows VPS'; const t = $('#pinTip'); if (t) t.textContent = 'Trên VPS: tắt chế độ ngủ của Windows; thu nhỏ cửa sổ vẫn chạy. Đổi VPN cần OpenVPN (có OpenVPN GUI) — mở app bằng Run as administrator để app tự chạy openvpn.exe.'; }
   if (call('multiProfile') === 'false') $('#warn').innerHTML = '<div class="banner">⚠ WebView của máy chưa hỗ trợ nhiều hồ sơ — không chạy được nhiều acc cùng lúc. Hãy cập nhật <b>Android System WebView</b> / Chrome trên CH Play.</div>';
 
@@ -138,7 +144,7 @@
     const r = await host.vpn(v); b.disabled = false; b.textContent = 'Nối thử'; $('#vpnMsg').innerHTML = r.ok ? `${E(v.name)} → <span class="ok">IP ${E(r.ip)}</span>` : `<span class="bad">${E(v.name)}: ${E(r.why)}</span>`; };
   function renderIp(S) {
     const c = S.cfg, gate = c.ipMode === 'gate', vpn = c.ipMode === 'vpn';
-    $('#vpnCommon').style.display = vpn || gate ? '' : 'none'; $('#gateBox').style.display = gate ? '' : 'none';
+    $('#vpnCommon').style.display = vpn || gate ? '' : 'none'; $('#xenTip').style.display = c.ipMode === 'xen' ? '' : 'none'; $('#gateBox').style.display = gate ? '' : 'none';
     if (document.activeElement !== $('#cGateCc')) $('#cGateCc').value = c.gateCc || 'VN,JP,KR,TH';
     if (gate) { let inf = null; try { inf = JSON.parse(call('gateInfo') || 'null'); } catch { } $('#vpnInfo').innerHTML = !inf ? '<span class="bad">⚠ app chưa hỗ trợ VPN Gate</span>' : inf.ok ? `✓ ${E(inf.msg)}` : `<span class="bad">⚠ ${E(inf.why || inf.msg)}</span>`; }
     $('#cIpMode').value = c.ipMode || 'proxy'; $('#cIpLoi').checked = c.ipLoi !== false; $('#cVpnStart').checked = c.vpnStart !== false;
@@ -156,10 +162,10 @@
   for (const el of $$('[data-k]')) el.onchange = () => setK(el.dataset.k, el.type === 'checkbox' ? el.checked : el.type === 'number' ? (+el.value || 0) : el.value.trim());
   function renderK(S) { for (const el of $$('[data-k]')) { if (document.activeElement === el) continue; const v = getK(S.cfg, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; } }
   let proxyDirty = false;
-  $('#cIp').onchange = async e => { const on = e.target.checked, vpn = eng.state().cfg.ipMode !== 'proxy';
+  $('#cIp').onchange = async e => { const on = e.target.checked, vpn = ['vpn', 'gate'].includes(eng.state().cfg.ipMode), xen = eng.state().cfg.ipMode === 'xen';
     if (on && !vpn && !eng.parseProxies($('#cProxy').value).some(x => !x.bad)) { e.target.checked = false; return toast('Dán danh sách proxy trước'); }
     if (on && vpn && eng.state().cfg.ipMode === 'vpn' && !(eng.state().cfg.vpnList || []).some(v => v.on)) { e.target.checked = false; return toast('Thêm / tick ít nhất 1 cấu hình VPN trước'); }
-    eng.setCfg({ ip: on }); if (on && eng.state().cfg.nhom > 3 && await hoi(vpn ? 'Đặt mỗi nhóm 3 acc (đổi VPN mỗi 3 acc)?' : 'Đặt mỗi nhóm 3 acc / 1 IP?')) eng.setCfg({ nhom: 3, vpnN: 3 }); render(true); };
+    eng.setCfg({ ip: on }); if (on && !xen && eng.state().cfg.nhom > 3 && await hoi(vpn ? 'Đặt mỗi nhóm 3 acc (đổi VPN mỗi 3 acc)?' : 'Đặt mỗi nhóm 3 acc / 1 IP?')) eng.setCfg({ nhom: 3, vpnN: 3 }); render(true); };
   $('#cIpHet').onchange = e => { eng.setCfg({ ipHet: e.target.value }); };
   $('#cProxy').oninput = () => { proxyDirty = true; render(true); };
   $('#cProxy').onchange = () => { const t = $('#cProxy').value.trim(); const enc = t ? call('enc', t) : ''; if (t && !enc) return toast('không mã hóa được danh sách proxy'); eng.setCfg({ proxyEnc: enc }); proxyDirty = false; render(true); };
@@ -179,23 +185,37 @@
     for (const r of $$('#tPhai input[type=radio]')) r.onchange = () => { const ph = { ...(eng.state().cfg.phai || {}) }; ph[r.name.slice(3)] = r.value; eng.setCfg({ phai: ph }); render(true); };
     if (!editing('tTn')) { $('#tTn').innerHTML = '<tr><th>Từ cấp</th><th>Đến</th><th>Sức</th><th>Thân</th><th>Sinh</th><th>Nội</th><th></th></tr>' + (c.tnRows || []).map((r, k) => `<tr data-k="${k}">${['tu', 'den', 'suc', 'than', 'sinh', 'noi'].map(f => `<td><input type="number" min="0" max="999" data-f="${f}" value="${r[f] | 0}"></td>`).join('')}<td><button data-del="${k}">✕</button></td></tr>`).join('');
       for (const b of $$('#tTn [data-del]')) b.onclick = () => { const rows = (eng.state().cfg.tnRows || []).filter((_, k) => k !== +b.dataset.del); eng.setCfg({ tnRows: rows }); render(true); }; }
-    if (!editing('tKn')) { const L = c.knList || []; $('#tKn').innerHTML = L.length ? '<tr><th>#</th><th>Tên kỹ năng</th><th>Tối đa cấp</th><th></th></tr>' + L.map((x, k) => `<tr data-k="${k}"><td>${k + 1}</td><td><input class="t" data-f="ten" value="${E(x.ten)}"></td><td><input type="number" min="0" max="99" data-f="max" value="${x.max | 0}"></td><td><button data-up="${k}">↑</button> <button data-del="${k}">✕</button></td></tr>`).join('') : '<tr><td class="mu">Chưa có kỹ năng nào.</td></tr>';
-      for (const b of $$('#tKn [data-del]')) b.onclick = () => { eng.setCfg({ knList: (eng.state().cfg.knList || []).filter((_, k) => k !== +b.dataset.del) }); render(true); };
-      for (const b of $$('#tKn [data-up]')) b.onclick = () => { const L2 = [...(eng.state().cfg.knList || [])], k = +b.dataset.up; if (k > 0) { [L2[k - 1], L2[k]] = [L2[k], L2[k - 1]]; eng.setCfg({ knList: L2 }); render(true); } }; }
+    knRenderSel(c);
+    if (!editing('tKn')) { const L = knGet(c); $('#tKn').innerHTML = L.length ? '<tr><th>#</th><th>Tên kỹ năng</th><th>Tối đa cấp</th><th></th></tr>' + L.map((x, k) => `<tr data-k="${k}"><td>${k + 1}</td><td><input class="t" data-f="ten" value="${E(x.ten)}"></td><td><input type="number" min="0" max="99" data-f="max" value="${x.max | 0}"></td><td><button data-up="${k}">↑</button> <button data-del="${k}">✕</button></td></tr>`).join('') : '<tr><td class="mu">Chưa có kỹ năng nào.</td></tr>';
+      for (const b of $$('#tKn [data-del]')) b.onclick = () => { knSet(knGet(eng.state().cfg).filter((_, k) => k !== +b.dataset.del)); render(true); };
+      for (const b of $$('#tKn [data-up]')) b.onclick = () => { const L2 = [...knGet(eng.state().cfg)], k = +b.dataset.up; if (k > 0) { [L2[k - 1], L2[k]] = [L2[k], L2[k - 1]]; knSet(L2); render(true); } }; }
     const sl = S.slots.map((x, i) => x && x.phase === 'ingame' ? `<option value="${i}">ô ${i + 1}: ${E(x.user)}</option>` : '').join('');
     if (!editing('knSlot')) $('#knSlot').innerHTML = sl || '<option value="">(chưa có ô nào trong game)</option>';
   }
+  // ---- [LuoiSpeed] kỹ năng theo phái + đường: knSel.fac '' = danh sách Chung (knList như cũ) ----
+  const knSel = { fac: '' };
+  const knGet = c => { if (!knSel.fac) return c.knList || []; const v = (c.knPhai || {})[knSel.fac] || {}; return ((v.routes || {})[v.duong] || []); };
+  function knSet(L) { const c = eng.state().cfg; if (!knSel.fac) return eng.setCfg({ knList: L }); const kp = JSON.parse(JSON.stringify(c.knPhai || {})); const v = kp[knSel.fac] = kp[knSel.fac] || { duong: 'Đường 1', routes: {} }; if (!v.duong) v.duong = 'Đường 1'; v.routes = v.routes || {}; v.routes[v.duong] = L; eng.setCfg({ knPhai: kp }); }
+  function knRenderSel(c) {
+    if (!editing('knFac')) $('#knFac').value = knSel.fac; $('#knDuongBox').style.display = knSel.fac ? '' : 'none';
+    if (knSel.fac) { const v = (c.knPhai || {})[knSel.fac] || { duong: 'Đường 1', routes: {} }, names = [...new Set([...Object.keys(v.routes || {}), v.duong || 'Đường 1'])];
+      if (!editing('knDuong')) $('#knDuong').innerHTML = names.map(n => `<option ${n === v.duong ? 'selected' : ''}>${E(n)}</option>`).join(''); }
+  }
+  $('#knFac').onchange = e => { knSel.fac = e.target.value; render(true); };
+  $('#knDuong').onchange = e => { const kp = JSON.parse(JSON.stringify(eng.state().cfg.knPhai || {})); const v = kp[knSel.fac] = kp[knSel.fac] || { routes: {} }; v.duong = e.target.value; v.routes = v.routes || {}; if (!v.routes[v.duong]) v.routes[v.duong] = []; eng.setCfg({ knPhai: kp }); render(true); };
+  $('#knDuongAdd').onclick = () => { const n = $('#knDuongTen').value.trim().slice(0, 20); if (!n) return toast('Nhập tên đường (vd Quyền, Côn, Đao) rồi bấm ＋ Đường'); $('#knDuongTen').value = ''; const kp = JSON.parse(JSON.stringify(eng.state().cfg.knPhai || {})); const v = kp[knSel.fac] = kp[knSel.fac] || { routes: {} }; v.routes = v.routes || {}; if (!v.routes[n]) v.routes[n] = []; v.duong = n; eng.setCfg({ knPhai: kp }); render(true); };
+  $('#knDuongDel').onclick = async () => { const kp = JSON.parse(JSON.stringify(eng.state().cfg.knPhai || {})); const v = kp[knSel.fac]; if (!v || !v.duong) return; if (!await hoi(`Xóa đường "${v.duong}"?`)) return; delete (v.routes || {})[v.duong]; v.duong = Object.keys(v.routes || {})[0] || ''; if (!v.duong) delete kp[knSel.fac]; eng.setCfg({ knPhai: kp }); render(true); };
   const readTable = (id, fields) => $$(`#${id} tr[data-k]`).map(tr => { const o = {}; for (const f of fields) { const el = tr.querySelector(`[data-f="${f}"]`); o[f] = f === 'ten' ? el.value.trim() : Math.max(0, +el.value | 0); } return o; });
   $('#tTn').onchange = () => { eng.setCfg({ tnRows: readTable('tTn', ['tu', 'den', 'suc', 'than', 'sinh', 'noi']) }); };
-  $('#tKn').onchange = () => { eng.setCfg({ knList: readTable('tKn', ['ten', 'max']).filter(x => x.ten) }); };
+  $('#tKn').onchange = () => { knSet(readTable('tKn', ['ten', 'max']).filter(x => x.ten)); };
   $('#tnAdd').onclick = () => { const rows = [...(eng.state().cfg.tnRows || [])], last = rows[rows.length - 1]; rows.push(last ? { ...last, tu: (last.den | 0) + 1, den: (last.den | 0) + 50 } : { tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }); eng.setCfg({ tnRows: rows }); render(true); };
   for (const b of $$('#tnPre button')) b.onclick = () => { const [suc, than, sinh, noi] = b.dataset.p.split(',').map(Number); const rows = (eng.state().cfg.tnRows || []).length ? eng.state().cfg.tnRows.map(r => ({ ...r, suc, than, sinh, noi })) : [{ tu: 1, den: 200, suc, than, sinh, noi }]; eng.setCfg({ tnRows: rows, tnOn: true }); render(true); };
-  $('#knAdd').onclick = () => { eng.setCfg({ knList: [...(eng.state().cfg.knList || []), { ten: '', max: 20 }] }); render(true); setTimeout(() => { const ins = $$('#tKn input.t'); if (ins.length) ins[ins.length - 1].focus(); }, 50); };
+  $('#knAdd').onclick = () => { knSet([...knGet(eng.state().cfg), { ten: '', max: 20 }]); render(true); setTimeout(() => { const ins = $$('#tKn input.t'); if (ins.length) ins[ins.length - 1].focus(); }, 50); };
   $('#knQuet').onclick = async e => { const i = $('#knSlot').value; if (i === '') return toast('Chưa có ô nào trong game — bấm ▶ Chạy trước'); e.target.disabled = true; $('#knMsg').textContent = 'đang quét…';
     const r = await eng.quetKn(+i); e.target.disabled = false;
     if (!r.ok) { $('#knMsg').innerHTML = `<span class="bad">${E(r.why)}</span>`; return; }
-    const old = eng.state().cfg.knList || [], have = new Set(old.map(x => x.ten)); const add = r.list.filter(x => !have.has(x.ten)).map(x => ({ ten: x.ten, max: 20 }));
-    eng.setCfg({ knList: [...old, ...add] }); $('#knMsg').textContent = `quét được ${r.list.length} kỹ năng (thêm ${add.length})${r.free != null ? ` · còn ${r.free} điểm` : ''} — sắp xếp lại thứ tự bằng ↑`; render(true); };
+    const old = knGet(eng.state().cfg), have = new Set(old.map(x => x.ten)); const add = r.list.filter(x => !have.has(x.ten)).map(x => ({ ten: x.ten, max: 20 }));
+    knSet([...old, ...add]); $('#knMsg').textContent = `quét được ${r.list.length} kỹ năng (thêm ${add.length})${r.free != null ? ` · còn ${r.free} điểm` : ''} — sắp xếp lại thứ tự bằng ↑${r.fac && !knSel.fac ? ' · muốn lưu riêng cho phái này: chọn Phái rồi quét lại' : ''}`; render(true); };
   bind('#cPhaiOn', 'phaiOn'); bind('#cTnOn', 'tnOn'); bind('#cKnOn', 'knOn');
   function renderCfg(S) {
     const c = S.cfg; renderPt(S); renderIp(S); renderK(S);
@@ -206,7 +226,7 @@
     if (document.activeElement !== $('#cProxy') && !proxyDirty) { $('#cProxy').value = c.proxyEnc ? (call('dec', c.proxyEnc) || '') : ''; }
     const L = eng.parseProxies($('#cProxy').value), good = L.filter(x => !x.bad).length, badL = L.filter(x => x.bad);
     $('#cProxyInfo').innerHTML = `${good} proxy hợp lệ${badL.length ? ` · <span class="bad">${badL.length} dòng lỗi: ${E(badL[0].bad)}</span>` : ''}${good && S.accs.length ? ` · ${Math.ceil(S.accs.filter(a => !a.off).length / c.nhom)} nhóm / lượt` : ''}`;
-    chips($('#cPhutQ'), [1, 2, 5, 10, 15, 30, 60, 90, 120, 180], c.phut, v => eng.setCfg({ phut: v }), v => v + "'");
+    chips($('#cPhutQ'), [1, 2, 3, 5, 10, 15, 30, 60, 90, 120, 180], c.phut, v => eng.setCfg({ phut: v }), v => v + "'");
     for (const [s, k] of [['#cLap', 'lap'], ['#cDk', 'dangKy'], ['#cTao', 'taoNv'], ['#cKnb', 'knb'], ['#cHb', 'hb'], ['#cUt', 'uyThac'], ['#cThe', 'the']]) $(s).checked = !!c[k];
     $('#cTheK').value = c.theKhong || 'giu'; $('#theBox').style.opacity = c.knb ? 1 : .45;
     for (const [s, k] of [['#cPhut', 'phut'], ['#cVao', 'vaoGame'], ['#cHe', 'he'], ['#cSex', 'sex'], ['#cTen', 'tenKieu'], ['#cTenTien', 'tenTien']]) if (document.activeElement !== $(s)) $(s).value = c[k];

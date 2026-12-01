@@ -28,7 +28,9 @@ with sync_playwright() as p:
     chk(pg.evaluate('CH.sk.s3') == 12 and pg.evaluate('CH.skPts') == 0, 'danh sách không có chiêu của phái này → cộng vào chiêu chính (Hàng Long Bất Vũ): ' + ' | '.join(r['lines']))
     pg.evaluate("CH.skPts=2; 0"); r = cmd('phatTrien', {'kn': {'on': True, 'list': []}})
     chk(pg.evaluate('CH.sk.s3') == 14, 'danh sách trống → cộng chiêu chính: ' + ' | '.join(r['lines']))
-    r = cmd('quetKn', {}); chk(r['ok'] and [x['ten'] for x in r['list']] == ['Thiếu Lâm Quyền Pháp', 'Thiếu Lâm Côn Pháp', 'Hàng Long Bất Vũ', 'Kim Chung Tráo'], 'quét kỹ năng: ra đúng 4 tên chiêu Thiếu Lâm: ' + str([x['ten'] for x in r.get('list', [])]))
+    pg.evaluate("CH.skPts=2; CH.sk.s4=2; 0"); r = cmd('phatTrien', {'kn': {'on': True, 'list': [{'ten': 'Hàng Long Bất Vũ', 'max': 99}], 'phai': {'shaolin': [{'ten': 'Kim Chung Tráo', 'max': 3}, {'ten': 'Thiếu Lâm Quyền Pháp', 'max': 2}], 'emei': [{'ten': 'Nga My Kiếm Pháp', 'max': 5}]}}})
+    sk = pg.evaluate('CH.sk'); chk(sk['s4'] == 3 and sk['s1'] == 2 and sk['s3'] == 14, 'kỹ năng theo phái + đường: acc Thiếu Lâm dùng đường riêng (Kim Chung Tráo ≤3 → Quyền Pháp ≤2), bỏ danh sách chung: ' + ' | '.join(r['lines']))
+    r = cmd('quetKn', {}); chk(r['ok'] and r.get('fac') == 'shaolin' and [x['ten'] for x in r['list']] == ['Thiếu Lâm Quyền Pháp', 'Thiếu Lâm Côn Pháp', 'Hàng Long Bất Vũ', 'Kim Chung Tráo'], 'quét kỹ năng: ra đúng 4 tên chiêu Thiếu Lâm: ' + str([x['ten'] for x in r.get('list', [])]))
     r = cmd('phatTrien', {'kn': {'on': True, 'list': [{'ten': 'Kim Chung Tráo', 'max': 20}]}}); chk('không còn điểm' in ' '.join(r['lines']), 'hết điểm → bỏ qua, không bấm')
     # vào phái
     pg.evaluate("CH.fac='vo0'; CH.sex=0; CH.joins=[]; drawTodo(); 0")

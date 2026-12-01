@@ -4042,7 +4042,8 @@ async function openKn() { return openPanel(/điểm kỹ năng|kỹ năng còn|�
 function lvlOfRow(r) { const n = txt(r).replace(/[+＋]/g, '').trim(); if (/^\d{1,2}$/.test(n)) return +n;   // ô chiêu: chỉ có số cấp
   const m = /(?:cấp|lv\.?|level)\s*(\d+)|(\d+)\s*\/\s*\d+/i.exec(txt(r)); return m ? +(m[1] || m[2]) : null; }
 async function kyNang(o) {
-  const list = (o.list || []).filter(x => x && String(x.ten || '').trim());
+  const fac0 = String((G('S') || {}).fac || ''), byFac = o.phai && fac0 && Array.isArray(o.phai[fac0]) && o.phai[fac0].length ? o.phai[fac0] : null;   // [LuoiSpeed] danh sách riêng theo phái + đường
+  const list = (byFac || o.list || []).filter(x => x && String(x.ten || '').trim());
   try { const g = await kyNangGame(list); if (g) return g; } catch {}
   if (!list.length) return { ok: true, skip: 'danh sách kỹ năng trống' };
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('kỹ năng: không thấy bảng') };
@@ -4075,7 +4076,7 @@ async function kyNang(o) {
   return { ok: true, msg: 'cộng kỹ năng: ' + got.join(', ') + (free ? ` · còn ${free} điểm` : '') + (miss.length ? ` · không thấy ${miss.join(', ')}` : '') };
 }
 async function quetKn() {
-  try { if (await openTab('#t-skill', 'kn', 'skill')) { await sleep(300); const S = G('S') || {}, out = [], seen = new Set(); for (const id of skIds()) { const ten = skName(id); if (ten && !seen.has(ten)) { seen.add(ten); out.push({ ten, cap: (S.sk || {})[id] | 0 }); } } if (out.length) { const free = S.skPts != null ? S.skPts | 0 : readNum(null, KN_RE); await closeAll(); return { ok: true, list: out, free }; } } } catch {}
+  try { if (await openTab('#t-skill', 'kn', 'skill')) { await sleep(300); const S = G('S') || {}, out = [], seen = new Set(); for (const id of skIds()) { const ten = skName(id); if (ten && !seen.has(ten)) { seen.add(ten); out.push({ ten, cap: (S.sk || {})[id] | 0 }); } } if (out.length) { const free = S.skPts != null ? S.skPts | 0 : readNum(null, KN_RE); await closeAll(); return { ok: true, list: out, free, fac: String(S.fac || '') }; } } } catch {}
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('quét kỹ năng: không thấy bảng') };
   const seen = new Set(), out = [];
   for (const x of knRows()) { if (x.ten && !seen.has(x.ten) && x.ten.length < 40) { seen.add(x.ten); out.push({ ten: x.ten, cap: lvlOfRow(x.r) }); } }

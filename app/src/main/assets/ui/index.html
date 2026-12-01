@@ -77,7 +77,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <div class="row"><label><input type="checkbox" id="cLap"> Hết danh sách thì chạy lại từ nhóm đầu</label></div>
     <div class="row">Chờ vào game tối đa <input type="number" id="cVao" min="1" max="30"> phút / acc</div></div>
   <div class="card"><h2>🌐 Đổi IP (proxy / OpenVPN)</h2>
-    <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN (tệp .ovpn của bạn)</option><option value="gate">VPN Gate (tự lấy máy chủ miễn phí)</option></select></div>
+    <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN (tệp .ovpn của bạn)</option><option value="gate">VPN Gate (tự lấy máy chủ miễn phí)</option><option value="xen">IP máy ↔ 1 proxy cố định (xen kẽ mỗi nhóm)</option></select></div>
+    <p class="mu" id="xenTip" style="display:none">Nhóm 1 chạy bằng IP máy → nhóm 2 qua proxy (dòng đầu danh sách) → nhóm 3 IP máy… để tránh kẹt acc. Acc lỗi thử lại 1 lần sau 5 giây bằng mạng còn lại. Chạy xong trả máy về IP máy.</p>
     <div class="row"><label><input type="checkbox" id="cIpLoi"> <span>Gặp lỗi → đổi IP ngay rồi <b>chạy lại các acc lỗi</b></span></label></div>
     <div id="vpnCommon">
       <div class="mu" id="vpnInfo"></div>
@@ -122,6 +123,9 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <hr>
     <div class="row"><label><input type="checkbox" id="cKnOn"> <b>Tự cộng điểm Kỹ năng</b> theo thứ tự ưu tiên</label></div>
     <p class="mu">Cộng kỹ năng 1 tới cấp tối đa đặt, rồi tới kỹ năng 2… Tên phải đúng như trong game — bấm Quét để lấy từ 1 ô đang chơi.</p>
+    <div class="row">Phái <select id="knFac"><option value="">Chung (mọi phái)</option><option value="shaolin">Thiếu Lâm</option><option value="tianwang">Thiên Vương</option><option value="tangmen">Đường Môn</option><option value="wudu">Ngũ Độc</option><option value="emei">Nga My</option><option value="cuiyan">Thúy Yên</option><option value="gaibang">Cái Bang</option><option value="tianren">Thiên Nhẫn</option><option value="wudang">Võ Đang</option><option value="kunlun">Côn Lôn</option><option value="huashan">Hoa Sơn</option></select>
+      <span id="knDuongBox" style="display:none">Đường <select id="knDuong"></select><input class="w" id="knDuongTen" placeholder="tên đường mới (Quyền, Côn…)" style="width:9em"><button class="b" id="knDuongAdd">＋ Đường</button><button class="b" id="knDuongDel">Xóa đường</button></span></div>
+    <p class="mu" id="knFacTip">Chọn phái để đặt danh sách riêng theo từng đường (vd Thiếu Lâm: Quyền / Côn / Đao) — acc phái đó cộng theo đường đang chọn; phái chưa đặt dùng danh sách Chung; không trùng chiêu nào thì cộng chiêu chính.</p>
     <table class="tb" id="tKn"></table>
     <div class="row"><button class="b" id="knAdd">+ Thêm kỹ năng</button><span style="flex:1"></span>Quét từ ô <select id="knSlot"></select><button class="b" id="knQuet">Quét kỹ năng</button></div>
     <div class="mu" id="knMsg"></div></div>
@@ -133,7 +137,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div class="row">Chưa bật được thẻ thì <select id="cTheK"><option value="giu">giữ vạn, không đổi</option><option value="doi">vẫn đổi (ra KNB khóa)</option></select></div>
       <p class="mu">Có thẻ: vạn → KNB thường. Không thẻ: vạn → KNB khóa. Thẻ cần nhân vật cấp 100 và tài khoản ≥ 3 ngày.</p></div>
     <div class="row"><label><input type="checkbox" id="cHb"> Mở Hồng Bao / Đại Hồng Bao</label></div>
-    <div class="row"><label><input type="checkbox" id="cUt"> Ủy thác cuối nhóm (bỏ tick = đăng xuất)</label></div></div>
+    <div class="row"><label><input type="checkbox" id="cUt"> Ủy thác cuối nhóm (bỏ tick = đăng xuất)</label></div>
+    <div class="row" style="margin-left:26px"><label><input type="checkbox" data-k="uyKhiXong"> <span>Chỉ ủy thác khi <b>Thẻ GD → đổi KNB + Hồng Bao</b> đã xong (chưa xong → không ủy thác, thử lại 1 lần, để lần chạy sau)</span></label></div></div>
   <div class="card"><h2>👥 Tổ đội · 📬 Thư · 📮 Acc chính · 🎄 Giáng Sinh</h2>
     <div class="row"><label><input type="checkbox" data-k="toDoi"> <span><b>Tự tổ đội</b>: các acc đang mở cùng nhóm (tối đa 8, chung tab) vào chung 1 tổ — ô đầu là trưởng tổ, chỉ nhận lời mời của người cùng nhóm</span></label></div>
     <div class="row"><label><input type="checkbox" data-k="thu"> <span><b>Tự nhận đồ trong thư</b> rồi bấm <b>Mặc đồ tốt</b> của game</span></label></div>

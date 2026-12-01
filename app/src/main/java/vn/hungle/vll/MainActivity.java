@@ -323,6 +323,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String vpnInfo() { return vpn().info(); }
         @JavascriptInterface public String gateInfo() { return gate().info(); }
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public String kind() { return BuildConfig.APP_KIND; }
         @JavascriptInterface public String brand() { return getString(R.string.app_name); }
         @JavascriptInterface public String gameUrl() { return GAME_URL; }
         @JavascriptInterface public void vpnList(final String id, final String ignored) { main.post(() -> vpn().list(r -> proxyDone(id, r))); }

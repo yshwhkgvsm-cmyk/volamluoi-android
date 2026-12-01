@@ -171,7 +171,7 @@ const H = {
   soi: () => { const cur = mode.startsWith('slot:') ? +mode.slice(5) : -1; slots.forEach(s => { if (s.view && (cur < 0 || s.i === cur)) toUi(`window.vllSoi&&vllSoi(${s.i})`); }); },
   enc, dec,
   multiProfile: () => 'true',
-  brand: () => BRAND, gameUrl: () => GAME_URL,
+  brand: () => BRAND, gameUrl: () => GAME_URL, kind: () => String(GAME.kind || ''),
   platform: () => 'windows',
   dropProfile: u => { const ses = session.fromPartition('persist:' + profileOf(u)); ses.clearStorageData().catch(() => { }); ses.clearCache().catch(() => { }); },
   toast: m => toUi(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(String(m))};d.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;z-index:99999;font:14px sans-serif;opacity:.95';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)})()`),

@@ -191,5 +191,34 @@ function fakeHost(behave) {
   us = [...new Set(H.opened.map(o => o[1].replace('(tải lại)', '')))].sort(); ok(us.join() === 'con1,con2,con3,con4', 'Chạy acc: chỉ acc chưa đăng ký: ' + us.join());
   E.setCfg({ locAcc: 'tatca' });
   E.setCfg({ ip: true, ipMode: 'proxy', proxyEnc: '' }); E.start(); ok(!E.state().run.on && E.state().logs.some(l => /danh sách proxy trống/.test(l)), 'bật đổi IP mà danh sách trống → không chạy');
+
+  // ---- [LuoiSpeed] xen kẽ IP máy ↔ 1 proxy cố định, 8 acc/lượt, 3 phút, chỉ ủy thác khi quà/KNB + Hồng Bao xong ----
+  {
+    const st2 = mem(), beh2 = {}, H2 = fakeHost(u => beh2[u]), net = [];
+    H2.proxy = p => { net.push(p ? 'proxy' : 'máy'); return p ? { ok: true, ip: '103.9.9.9' } : { ok: true, ip: '45.45.45.45' }; };
+    const E2 = createEngine({ host: H2, store: st2, now: () => clock, sleep: eSleep, setTimeout: fSet, clearTimeout: fClr, times: { tick: 60000 } }); H2.eng = E2;
+    E2.addBulk('ls', 1, 24, 'ENC', false);
+    E2.setCfg({ nhom: 8, phut: 3, ip: true, ipMode: 'xen', proxyEnc: 'PX', dangKy: false, taoNv: false, uyKhiXong: true, ipLoi: true });
+    H2.dec = s => s === 'ENC' ? 'abc123' : s === 'PX' ? 'http://u:p@1.2.3.4:8080' : '';
+    const opens = []; const op = H2.open; H2.open = (i, c) => { opens.push([c.user, net[net.length - 1]]); op(i, c); };
+    const tx = clock; E2.start(); while (E2.state().run.on) await sleep(1000);
+    const L = E2.state().logs.join('\n');
+    ok(H2.maxOpen === 8, `mỗi lượt mở đủ 8 acc (tối đa ${H2.maxOpen} ô)`);
+    ok(net.slice(0, 3).join() === 'máy,proxy,máy' && net[net.length - 1] === 'máy', 'lượt 1 IP máy → lượt 2 proxy → lượt 3 IP máy, xong trả về IP máy: ' + net.join(','));
+    ok(opens.filter(o => o[1] === 'proxy').map(o => o[0]).join() === 'ls9,ls10,ls11,ls12,ls13,ls14,ls15,ls16', 'acc 9–16 chạy qua proxy, còn lại qua IP máy');
+    ok(Object.keys(E2.state().cyc.done).length === 24 && (clock - tx) < 15 * 60e3, `24 acc xong, mỗi lượt ~3 phút (tổng ${((clock - tx) / 60e3).toFixed(1)} phút)`);
+    // KNB chưa xong (thẻ GD chưa hiệu lực) → không ủy thác, thử lại 1 lần sau 5 giây bằng mạng còn lại
+    const oSend = H2.send; H2.send = (i, ch, args) => { const c = H2.live[i]; if (c && c.user === 'ls2' && ch === 'vll:cmd' && args[1] === 'doiKnb') { setImmediate(() => H2.eng.onGame(i, ['vll:reply', args[0], { ok: false, skip: true, why: 'thẻ chưa có hiệu lực' }])); return; } oSend(i, ch, args); };
+    E2.resetToday(); net.length = 0; H2.sent.length = 0; E2.start(); while (E2.state().run.on) await sleep(1000);
+    const S2 = E2.state(), id2 = S2.accs.find(a => a.user === 'ls2').id;
+    ok(!S2.cyc.done[id2] && /không ủy thác/.test(S2.cyc.pending[id2] || ''), 'Thẻ GD chưa hiệu lực → không đổi KNB → không ủy thác ls2: ' + (S2.cyc.pending[id2] || ''));
+    ok(!H2.sent.some(x => x[0] === 'ls2' && x[1] === 'ui:cmd' && x[2][0] === 'delegate'), 'ls2 không bị ủy thác');
+    ok(/ls2: thử lại sau 5 giây/.test(S2.logs.join('\n')) && net.slice(0, 2).join() === 'máy,proxy', 'acc lỗi thử lại 1 lần sau 5 giây, đổi sang proxy: ' + net.slice(0, 4).join(','));
+    E2.setCfg({ proxyEnc: '' }); E2.start(); ok(!E2.state().run.on && /chưa dán proxy cố định/.test(E2.state().logs.join('\n')), 'chưa dán proxy → không chạy, báo rõ');
+    // kỹ năng theo phái + đường: chỉ gửi đường đang chọn
+    E2.setCfg({ ip: false, knOn: true, knPhai: { shaolin: { duong: 'Côn', routes: { 'Côn': [{ ten: 'Thiếu Lâm Côn Pháp', max: 20 }], 'Quyền': [{ ten: 'Thiếu Lâm Quyền Pháp', max: 20 }] } }, emei: { duong: 'Kiếm', routes: { 'Kiếm': [] } } } });
+    E2.resetToday(); E2.start(); await sleep(1000); while (E2.state().run.on) await sleep(1000);
+    const pa = (H2.pt || []).slice(-1)[0]; ok(pa && JSON.stringify(pa[1].kn.phai) === JSON.stringify({ shaolin: [{ ten: 'Thiếu Lâm Côn Pháp', max: 20 }] }), 'kỹ năng theo phái: gửi đúng đường đang chọn (Thiếu Lâm › Côn), bỏ đường trống');
+  }
   console.log(`\n${pass}/${pass + fail} đạt`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

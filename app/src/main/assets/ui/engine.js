@@ -11,7 +11,8 @@
     tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [],
     toDoi: false, thu: false, gui: { on: false, to: '', knb: true, giu: 0, pho: true, hkmp: true, bk: true, them: '' }, gs: { on: false, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 },
       ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
-    cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca' });                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
+    cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca',
+    uyKhiXong: false, knPhai: {} });   // [LuoiSpeed] chỉ ủy thác khi quà/KNB + Hồng Bao xong · kỹ năng theo phái: { mã phái: { duong, routes: { tên đường: [{ten,max}] } } }                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
   const FAC = { kim: ['Thiếu Lâm', 'Thiên Vương'], moc: ['Đường Môn', 'Ngũ Độc'], thuy: ['Nga My', 'Thúy Yên'], hoa: ['Thiên Nhẫn', 'Cái Bang'], tho: ['Côn Lôn', 'Võ Đang'] };
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
   function parseProxies(text) {
@@ -44,6 +45,7 @@
     const run = { on: false, round: 0, batch: 0, batches: 0, deadline: 0, start: 0, stopReq: false, ip: '', proxy: '' };
     const proxyList = () => { let t = ''; try { t = cfg.proxyEnc ? host.dec(cfg.proxyEnc) : ''; } catch {} return parseProxies(t).filter(p => !p.bad); };
     const isVpn = () => cfg.ipMode === 'vpn' || cfg.ipMode === 'gate';
+    const isXen = () => cfg.ipMode === 'xen';   // [LuoiSpeed] xen kẽ mỗi lượt: IP máy → 1 proxy cố định → IP máy …
     const gateCc = () => String(cfg.gateCc || '').toUpperCase().split(/[^A-Z]+/).filter(x => /^[A-Z]{2}$/.test(x)).slice(0, 20);
     // VPN Gate: 1 mục duy nhất — mỗi lần gọi, máy tự lấy máy chủ VPN Gate mới (IP chưa dùng trong 24 giờ)
     const ipList = () => cfg.ipMode === 'gate' ? [{ id: 'gate', gate: true, cc: gateCc(), name: 'VPN Gate', label: 'VPN Gate', vpn: true }] : isVpn() ? (cfg.vpnList || []).filter(v => v && v.on && v.id).map(v => ({ id: v.id, name: v.name, label: v.name || v.id, vpn: true })) : proxyList();
@@ -86,7 +88,8 @@
     async function vCmd(i, cmd, arg, ms) { const rid = 'v' + (++seq) + '_' + now(); host.send(i, 'vll:cmd', [rid, cmd, arg == null ? {} : arg]); const r = await waitMsg(i, m => m[0] === 'vll:reply' && m[1] === rid && (m[2] || { ok: false, why: 'rỗng' }), ms); return r || { ok: false, why: 'ô không trả lời' }; }
     const ptOn = () => cfg.phaiOn || cfg.tnOn || cfg.knOn;
     const ptArg = () => ({ phai: { on: !!cfg.phaiOn, ten: (cfg.phai || {})[cfg.he] || FAC[cfg.he][0], ds: Object.keys(FAC).map(h => (cfg.phai || {})[h] || FAC[h][0]) },
-      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [] } });
+      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [], phai: knPhaiArg() } });
+    const knPhaiArg = () => { const o = {}; for (const [f, v] of Object.entries(cfg.knPhai || {})) { const L = v && v.routes && v.routes[v.duong]; if (Array.isArray(L) && L.some(x => x && x.ten)) o[f] = L.filter(x => x && x.ten); } return o; };
     const soiOnceSeen = new Set();
     async function phatTrien(i, acc) {
       const r = await vCmd(i, 'phatTrien', ptArg(), T('pt', 150000)); if (stopped()) return;
@@ -144,9 +147,10 @@
           const k = await vCmd(i, 'doiKnb', { the: cfg.the !== false, theKhong: cfg.theKhong, theAt: acc.theAt || 0 }, T('knb', 180000)); chk();
           if (k.theBought) { acc.theAt = now(); saveAccs(); }
           if (k.soi) addSoi(acc, k.soi);
+          if (cfg.uyKhiXong && (!k.ok || k.skip)) { log(`${acc.user}: ${k.skip ? '⏸ ' + k.why : 'đổi KNB lỗi: ' + (k.why || '?')}`); throw new Error('quà/KNB chưa xong → không ủy thác' + (k.skip ? ' (' + String(k.why || '').slice(0, 80) + ')' : '')); }
           log(`${acc.user}: ${k.skip ? '⏸ ' + k.why : k.ok ? `đổi ${k.bought == null ? '?' : k.bought} ${k.knbLoai || 'KNB'}${k.total != null ? ` (hôm nay ${k.total})` : ''}` : 'đổi KNB lỗi: ' + (k.why || '?')}`);
         }
-        if (cfg.hb) { const h = await sCmd(i, 'hbAll', null, T('hb', 120000)); chk(); log(`${acc.user}: Hồng Bao ${h.ok ? 'xong' : 'lỗi: ' + (h.err || '?')}`); }
+        if (cfg.hb) { const h = await sCmd(i, 'hbAll', null, T('hb', 120000)); chk(); log(`${acc.user}: Hồng Bao ${h.ok ? 'xong' : 'lỗi: ' + (h.err || '?')}`); if (cfg.uyKhiXong && !h.ok) throw new Error('Hồng Bao/Đại Hồng Bao chưa xong → không ủy thác'); }
       }
       if (cfg.thu) { set('nhận thư + mặc đồ'); const r = await vCmd(i, 'nhanThu', { mac: true }, T('thu', 180000)); chk(); log(`${acc.user}: thư — ${r.ok ? r.msg : 'lỗi: ' + (r.why || '?')}`); }
       if (cfg.gs && cfg.gs.on) { set('Giáng Sinh'); const r = await vCmd(i, 'giangSinh', { ...cfg.gs }, T('gs', 300000)); chk(); log(`${acc.user}: 🎄 Giáng Sinh — ${r.ok ? (r.msg || r.skip) : 'lỗi: ' + (r.why || '?')}`); }
@@ -186,6 +190,7 @@
     async function runAll() {
       run.on = true; run.stopReq = false; run.round = 0; run.ip = ''; run.proxy = ''; run.ipSw = 0; emit();
       const badProxy = new Set();
+      if (cfg.ip && isXen() && !proxyList().length) { log('❌ chế độ IP máy ↔ proxy: chưa dán proxy cố định'); run.on = false; emit(); return; }
       if (cfg.ip && !ipList().length) { log(isVpn() ? '❌ bật Đổi IP (OpenVPN) nhưng chưa tick VPN nào' : '❌ bật Đổi IP nhưng danh sách proxy trống'); run.on = false; emit(); return; }
       const chiDk = cfg.cheDo === 'dang-ky';
       log(`▶ bắt đầu${chiDk ? ' — CHỈ ĐĂNG KÝ NHANH' + (cfg.dkUyThac ? ' + ủy thác ngay' : '') : ''}: nhóm ${cfg.nhom} acc${cfg.ip ? (isVpn() ? ` · đổi ${cfg.ipMode === 'gate' ? 'VPN Gate (' + gateCc().join(',') + ')' : 'OpenVPN'} ${cfg.vpnStart ? 'ngay khi bắt đầu, ' : ''}mỗi ${cfg.vpnN} acc (${ipList().length} VPN)` : ` / 1 IP (${proxyList().length} proxy)`) : ''}, chạy ${cfg.phut} phút/nhóm${cfg.dangKy ? ', đăng ký nhanh' : ''}${cfg.taoNv ? ', tạo nhân vật hệ Hỏa Nữ' : ''}${cfg.uyThac ? ', ủy thác cuối nhóm' : ''}`);
@@ -231,8 +236,28 @@
             return loi;
           };
           let since = 0;
+          // [LuoiSpeed] xen kẽ: lượt chẵn = IP máy, lượt lẻ = proxy cố định (dòng đầu danh sách). Proxy lỗi → theo "Khi proxy lỗi".
+          const xenSet = async (lyDo) => {
+            const k = run.ipSw | 0; run.ipSw = k + 1; const P = proxyList()[0];
+            if (k % 2 === 0 || !P) { const d = await setIp(null); if (stopped()) return false; run.ip = d.ip || ''; run.proxy = 'IP máy'; log(`🌐 ${lyDo}: IP máy${d.ip ? ' → ' + d.ip : ''}`); return true; }
+            if (/^socks/.test(P.scheme) && P.user) { log(`❌ proxy ${P.label}: SOCKS có mật khẩu không dùng được — dùng proxy HTTP`); }
+            else { const r = await setIp(P); if (stopped()) return false; if (r.ok) { run.ip = r.ip; run.proxy = P.label; log(`🌐 ${lyDo}: proxy ${P.label} → IP ${r.ip}`); return true; } log(`❌ proxy ${P.label}: ${r.why || 'lỗi'}`); }
+            if (cfg.ipHet === 'that') { const d = await setIp(null); run.ip = d.ip || ''; run.proxy = 'IP máy'; log(`⚠ proxy lỗi → lượt này chạy bằng IP máy ${d.ip || ''}`); return true; }
+            log('❌ proxy lỗi → dừng (Cài đặt › Đổi IP: chọn "chạy bằng IP thật" nếu muốn chạy tiếp)'); run.stopReq = true; return false;
+          };
           for (let b = 0; b < run.batches && !stopped(); b++) {
             const batch = list.slice(b * N, b * N + N); run.batch = b + 1;
+            if (cfg.ip && isXen()) {
+              if (!await xenSet(`lượt ${b + 1}/${run.batches}`)) break;
+              const loi = await chayNhom(batch, `nhóm ${b + 1}/${run.batches} · ${run.proxy}`);
+              if (loi.length && cfg.ipLoi !== false && !stopped()) {   // như LuoiSpeed: acc lỗi thử lại 1 lần sau 5 giây (đổi sang mạng còn lại)
+                log(`${loi.map(a => a.user).join(', ')}: thử lại sau 5 giây`); await sleep(T('retry', 5000));
+                if (stopped() || !await xenSet('chạy lại acc lỗi')) break;
+                await chayNhom(loi, `chạy lại ${loi.length} acc lỗi · ${run.proxy}`);
+              }
+              if (!stopped()) await sleep(T('gap', 2000));
+              continue;
+            }
             if (cfg.ip && ((b === 0 && run.round === 1 && ipStart) || since >= perIp)) { if (!await doiIp(b === 0 && run.round === 1 ? 'bắt đầu chạy' : `đủ ${since} acc`)) break; since = 0; }
             const loi = await chayNhom(batch, `nhóm ${b + 1}/${run.batches}`); since += batch.length;
             if (cfg.ip && cfg.ipLoi !== false && loi.length && !stopped()) {   // gặp lỗi → đổi IP ngay rồi chạy lại các acc lỗi

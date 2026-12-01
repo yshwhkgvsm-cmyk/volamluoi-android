@@ -33,6 +33,14 @@ jobs:
         with:
           name: VLL-Luan-Pham-apk
           path: app/build/outputs/apk/luanpham/release/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LuoiSpeed-apk
+          path: app/build/outputs/apk/speed/release/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LuoiSpeed-LuanPham-apk
+          path: app/build/outputs/apk/speedlp/release/*.apk
 
   # Bản Windows cho VPS: cùng bảng điều khiển (ui/) + phần chạy trong game (vll-game.js) với bản Android.
   windows:
@@ -67,6 +75,29 @@ jobs:
           echo '{"name":"VLL Luan Pham","url":"https://volam-idle.duckdns.org/"}' > game.json
           npx electron-builder --win --x64 --publish never -c.productName="VLL-Luan-Pham" -c.appId=vn.hungle.vll.luanpham.windows -c.directories.output=dist-lp '-c.artifactName=VLL-Luan-Pham-Windows-${version}-${arch}.${ext}'
           rm game.json
+      - name: Build LuoiSpeed + LuoiSpeed LuanPham
+        working-directory: windows
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          echo '{"name":"LuoiSpeed","url":"https://volamidle.pages.dev/","kind":"speed"}' > game.json
+          npx electron-builder --win --x64 --publish never -c.productName="LuoiSpeed" -c.appId=vn.hungle.luoispeed.windows -c.directories.output=dist-ls '-c.artifactName=LuoiSpeed-Windows-${version}-${arch}.${ext}'
+          echo '{"name":"LuoiSpeed LuanPham","url":"https://volam-idle.duckdns.org/","kind":"speed"}' > game.json
+          npx electron-builder --win --x64 --publish never -c.productName="LuoiSpeed-LuanPham" -c.appId=vn.hungle.luoispeed.luanpham.windows -c.directories.output=dist-lslp '-c.artifactName=LuoiSpeed-LuanPham-Windows-${version}-${arch}.${ext}'
+          rm game.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LuoiSpeed-windows
+          path: |
+            windows/dist-ls/*.zip
+            windows/dist-ls/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LuoiSpeed-LuanPham-windows
+          path: |
+            windows/dist-lslp/*.zip
+            windows/dist-lslp/*.exe
       - uses: actions/upload-artifact@v4
         with:
           name: VLL-Luan-Pham-windows

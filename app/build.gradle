@@ -10,8 +10,8 @@ android {
         applicationId 'vn.hungle.vll'
         minSdk 26
         targetSdk 34
-        versionCode 12
-        versionName '1.7.2'
+        versionCode 13
+        versionName '1.8.0'
     }
 
     // Khóa ký cố định (tệp vll.jks trong dự án) → bản build sau cài đè được lên bản trước, không mất danh sách acc.
@@ -39,12 +39,29 @@ android {
             applicationId 'vn.hungle.vll'
             resValue 'string', 'app_name', 'Võ Lâm Lười'
             buildConfigField 'String', 'GAME_URL', '"https://volamidle.pages.dev/"'
+            buildConfigField 'String', 'APP_KIND', '""'
         }
         luanpham {
             dimension 'game'
             applicationId 'vn.hungle.vll.luanpham'
             resValue 'string', 'app_name', 'VLL Luan Pham'
             buildConfigField 'String', 'GAME_URL', '"https://volam-idle.duckdns.org/"'
+            buildConfigField 'String', 'APP_KIND', '""'
+        }
+        // [LuoiSpeed] 2 bản LuoiSpeed: cùng mã, lần đầu mở cài sẵn 8 acc/nhóm, 3 phút, IP máy ↔ 1 proxy, chỉ ủy thác khi quà/KNB + Hồng Bao xong
+        speed {
+            dimension 'game'
+            applicationId 'vn.hungle.luoispeed'
+            resValue 'string', 'app_name', 'LuoiSpeed'
+            buildConfigField 'String', 'GAME_URL', '"https://volamidle.pages.dev/"'
+            buildConfigField 'String', 'APP_KIND', '"speed"'
+        }
+        speedlp {
+            dimension 'game'
+            applicationId 'vn.hungle.luoispeed.luanpham'
+            resValue 'string', 'app_name', 'LuoiSpeed LuanPham'
+            buildConfigField 'String', 'GAME_URL', '"https://volam-idle.duckdns.org/"'
+            buildConfigField 'String', 'APP_KIND', '"speed"'
         }
     }
     compileOptions {
