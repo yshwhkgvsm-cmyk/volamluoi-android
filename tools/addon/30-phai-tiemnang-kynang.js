@@ -17,7 +17,7 @@ const toastTxt = () => txt($('#toast'));
 const FACS = ['Thiếu Lâm', 'Thiên Vương', 'Đường Môn', 'Ngũ Độc', 'Nga My', 'Thúy Yên', 'Thiên Nhẫn', 'Cái Bang', 'Côn Lôn', 'Võ Đang'];
 const fkey = s => norm(s).replace(/thuý/g, 'thúy').replace(/nga mi/g, 'nga my');
 const G = k => { try { return window.H5 && typeof window.H5.G === 'function' ? window.H5.G(k) : null; } catch { return null; } };
-const snap = () => { const S = G('S') || {}; const pick = o => { try { return JSON.parse(JSON.stringify(o)); } catch { return null; } }; return { fac: S.fac, sex: S.sex, lvl: S.lvl, attr: pick(S.attr), sk: pick(S.sk), keys: Object.keys(S).slice(0, 80), jx: window.JX ? Object.keys(window.JX).slice(0, 60) : null }; };
+const snap = () => { const S = G('S') || {}; const pick = o => { try { return JSON.parse(JSON.stringify(o)); } catch { return null; } }; const SK = G('SK') || {}; return { fac: S.fac, sex: S.sex, lvl: S.lvl, attr: pick(S.attr), attrPts: S.attrPts, skPts: S.skPts, main: S.main, sk: pick(S.sk), skN: Object.fromEntries(Object.keys(S.sk || {}).map(id => [id, SK[id] && (SK[id].n || SK[id].name) || ''])), keys: Object.keys(S).slice(0, 80), jx: window.JX ? Object.keys(window.JX).slice(0, 60) : null }; };
 const soi = why => { const items = $$('button, [data-u], [data-t], input, [onclick], [role="button"]').filter(vis).slice(0, 160).map(e => { const d = { tag: e.tagName.toLowerCase(), t: txt(e).slice(0, 40) }; for (const a of e.attributes) if (/^(id|class|data-|type|value)/.test(a.name)) d[a.name] = String(a.value).slice(0, 40); return d; });
   const html = {}; for (const s of ['#modal', '#u20win', '.u20win', '#t-char', '#t-skill']) { const e = $(s); if (e && vis(e) && e !== document.body) html[s] = e.outerHTML.replace(/\s+/g, ' ').slice(0, 8000); }
   // giao diện mới (nút .vn-n21): chụp khung bảng quanh các nhãn Tiềm năng / Điểm kỹ năng / Gia nhập phái
@@ -64,11 +64,86 @@ function hasFac() {
   return null;   // không rõ
 }
 
+// ---------- [1.7.2] đường đi đúng của game (đối chiếu Doanh Trại / game 1041): #t-char .plus[data-a] → #apN/#apOk; #t-skill .plus[data-id]; #mBody [data-j=mã phái] ----------
+const FAC_CODE = { 'thiếu lâm': 'shaolin', 'thiên vương': 'tianwang', 'đường môn': 'tangmen', 'ngũ độc': 'wudu', 'nga my': 'emei', 'thúy yên': 'cuiyan', 'hoa sơn': 'huashan', 'cái bang': 'gaibang', 'thiên nhẫn': 'tianren', 'võ đang': 'wudang', 'côn lôn': 'kunlun' };
+const facCode = ten => FAC_CODE[fkey(ten).replace(/\s*(phái|giáo|bang)$/, '').trim()] || null;
+const waitFor = async (fn, ms) => { const end = Date.now() + ms; for (;;) { let v; try { v = fn(); } catch {} if (v) return v; if (Date.now() > end) return null; await sleep(150); } };
+const setVal = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+async function openTab(sel, nKey, uKey) {
+  if (vis($(sel))) return true; await dongUyThac();
+  const b = $(`.vn-n21[data-n="${nKey}"]`) || $(`[data-n="${nKey}"]`); if (b && vis(b)) { b.click(); if (await waitFor(() => vis($(sel)), 3000)) return true; }
+  const m = $(`#u20menu .u20mi[data-u="${uKey}"]`) || $(`[data-u="${uKey}"]`); if (m) { m.click(); if (await waitFor(() => vis($(sel)), 3000)) return true; }
+  return false;
+}
+async function vaoPhaiGame(want) {
+  const codes = [...new Set(want.map(facCode).filter(Boolean))]; if (!codes.length) return null;
+  let bs = () => codes.map(c => $(`#mBody [data-j="${c}"]`)).filter(Boolean);
+  if (!bs().length) {
+    await closeAll();
+    const chip = $$('#todoBox .todochip').find(x => /gia nhập/i.test(txt(x) || x.textContent));
+    if (chip) chip.click(); else if ($('#bJoin') && !$('#bJoin').disabled) $('#bJoin').click();
+    await waitFor(() => bs().length, 2500);
+  }
+  if (!bs().length) return null;
+  const notes = [];
+  for (const c of codes) {
+    const b = $(`#mBody [data-j="${c}"]`); if (!b) continue;
+    const ten = want.find(w => facCode(w) === c) || c;
+    if (b.disabled) { notes.push(`${ten}: nút khóa (sai hệ / giới tính)`); continue; }
+    const fac0 = String((G('S') || {}).fac || ''); b.click(); await sleep(800);
+    const ok = await waitFor(() => $('#askBox [data-a="1"]'), 3000); if (ok) ok.click();
+    if (await waitFor(() => { const f = String((G('S') || {}).fac || ''); return f && f !== fac0 && hasFac() === true; }, 4000)) { await closeAll(); return { ok: true, msg: `đã vào ${ten}` + (notes.length ? ` (${notes.join('; ')})` : '') }; }
+    notes.push(`${ten}: ${toastTxt() || 'không đổi'}`);
+    if (!$('#mBody [data-j]')) break;
+  }
+  await closeAll(); return notes.length ? { ok: false, why: 'chưa vào được phái — ' + notes.join('; '), soi: soi('vào phái: game không nhận') } : null;
+}
+const ATTR_K = { suc: 'str', than: 'dex', sinh: 'vit', noi: 'eng' };
+async function tiemNangGame(row, lv) {
+  const S0 = G('S'); if (!S0 || S0.attrPts == null) return null;
+  const free = S0.attrPts | 0; if (!free) return { ok: true, skip: 'không còn điểm tiềm năng' };
+  if (!await openTab('#t-char', 'nv', 'char')) return null;
+  if (!$('#t-char .plus[data-a]')) return null;
+  const plan = chia(free, row), done = {}, names = { suc: 'Sức', than: 'Thân', sinh: 'Sinh', noi: 'Nội' };
+  for (const [k] of STATS) {
+    const v = plan[k]; if (!v) continue; const pts = () => (G('S') || {}).attrPts | 0; if (!pts()) break;
+    const b = $(`#t-char .plus[data-a="${ATTR_K[k]}"]`); if (!b || b.disabled) continue;
+    const a0 = pts(); b.click();
+    const inp = await waitFor(() => { const e = $('#apN'); return e && vis(e) ? e : null; }, 2500);
+    if (inp) { setVal(inp, String(Math.min(v, a0))); await sleep(120); $('#apOk') && $('#apOk').click(); }   // ô nhập số điểm
+    await waitFor(() => pts() < a0, 3000);
+    if (!inp && pts() < a0) for (let i = 1; i < Math.min(v, a0) && pts() > 0; i++) { const b2 = $(`#t-char .plus[data-a="${ATTR_K[k]}"]`); if (!b2 || b2.disabled) break; const p0 = pts(); b2.click(); if (!await waitFor(() => pts() < p0, 1500)) break; }   // bản không có ô nhập: mỗi lần + 1
+    const n = a0 - pts(); if (n > 0) done[k] = n;
+  }
+  const left = (G('S') || {}).attrPts | 0; await closeAll();
+  const tot = Object.values(done).reduce((a, b) => a + b, 0); if (!tot) return null;
+  return { ok: true, msg: `cộng ${tot}/${free} tiềm năng (cấp ${lv}): ` + Object.entries(done).map(([k, n]) => `${names[k]} +${n}`).join(', ') + (left ? ` · còn ${left}` : '') };
+}
+const skName = id => { const SK = G('SK') || {}; const x = SK[id]; return String((x && (x.n || x.name || x.ten)) || '').trim(); };
+const skIds = () => { const seen = new Set(), out = []; for (const el of $$('#t-skill .plus[data-id], #t-skill .u2k[data-id], #t-skill .skl[data-id], #t-skill [data-id]')) { const id = el.dataset.id; if (id && !seen.has(id)) { seen.add(id); out.push(id); } } return out; };
+async function kyNangGame(list) {
+  const S0 = G('S'); if (!S0 || S0.skPts == null) return null;
+  let free = S0.skPts | 0; if (!free) return { ok: true, skip: 'không còn điểm kỹ năng' };
+  if (!await openTab('#t-skill', 'kn', 'skill')) return null;
+  await sleep(300); const ids = skIds(); if (!ids.length || !$('#t-skill .plus[data-id]')) return null;
+  const byName = ten => { const k = norm(ten); return ids.find(id => norm(skName(id)) === k) || ids.find(id => skName(id) && norm(skName(id)).startsWith(k)); };
+  const pts = () => (G('S') || {}).skPts | 0, lvOf = id => ((G('S') || {}).sk || {})[id] | 0;
+  const add = async (id, max) => { let n = 0; for (let g = 0; g < 60 && pts() > 0; g++) { if (max && lvOf(id) >= max) break; if (!vis($('#t-skill')) && !await openTab('#t-skill', 'kn', 'skill')) break; const b = $(`#t-skill .plus[data-id="${id}"]`); if (!b || b.disabled) break; const p0 = pts(); b.click(); await sleep(150); if ($('#askBox [data-a="1"]')) await askYes(); if (!await waitFor(() => pts() < p0, 2000)) break; n++; } return n; };
+  const got = [], miss = [];
+  for (const it of list) { if (!pts()) break; const id = byName(it.ten); if (!id) { miss.push(it.ten); continue; } const n = await add(id, +it.max || 0); if (n) got.push(`${skName(id) || it.ten} +${n}`); }
+  // danh sách không có chiêu nào của phái này (danh sách dùng chung nhiều phái) → cộng vào chiêu chính đang dùng
+  if (!got.length && pts() > 0 && miss.length === list.length) { const main = S0.main != null && ids.includes(String(S0.main)) ? String(S0.main) : null; if (main) { const n = await add(main, 0); if (n) got.push(`${skName(main) || 'chiêu chính'} +${n} (chiêu chính)`); } }
+  free = pts(); await closeAll();
+  if (!got.length) return miss.length === list.length ? null : { ok: true, skip: 'các kỹ năng đã đủ cấp đặt' };
+  return { ok: true, msg: 'cộng kỹ năng: ' + got.join(', ') + (free ? ` · còn ${free} điểm` : '') + (miss.length && miss.length < list.length ? ` · phái này không có ${miss.slice(0, 4).join(', ')}` : '') };
+}
+
 // ---------- vào phái ----------
 async function vaoPhai(o) {
   const lv = curLvl(); if (lv && lv < 10) return { ok: true, skip: `cấp ${lv} < 10` };
   const h = hasFac(); if (h === true) return { ok: true, skip: 'đã có phái (' + facText().trim() + ')' };
   const want = [o.ten, ...(o.ds || [])].filter(Boolean);
+  try { const g = await vaoPhaiGame(want); if (g && g.ok) return g; if (g && !g.ok && hasFac() !== true) { const r0 = g; await closeAll(); if (!leaf(document, /gia nhập (môn )?phái|nhập phái|vào phái|chọn (môn )?phái|bái sư/, 30)) return r0; } } catch {}
   const findFac = root => { for (const w of want) { const e = leaf(root, new RegExp('^' + fkey(w).replace(/ /g, '\\s*') + '( phái| giáo| bang)?$'), 24); if (e) return { e, ten: w }; } return null; };
   let pick = findFac(document);
   if (!pick && !leaf(document, /gia nhập (môn )?phái|nhập phái|vào phái|chọn (môn )?phái|bái sư/, 30)) {   // giao diện mới: chưa có phái → nút vào phái nằm trong bảng Võ công
@@ -116,6 +191,7 @@ function chia(points, ratio) {   // chia theo tỉ lệ, phần dư cho chỉ s�
 async function tiemNang(o) {
   const rows = (o.rows || []).filter(r => (r.suc | 0) + (r.than | 0) + (r.sinh | 0) + (r.noi | 0) > 0); if (!rows.length) return { ok: true, skip: 'bảng tiềm năng trống' };
   const lv = curLvl(), row = rows.find(r => lv >= (r.tu | 0) && lv <= ((r.den | 0) || 999)) || rows[rows.length - 1];
+  try { const g = await tiemNangGame(row, lv); if (g) return g; } catch {}
   if (!await openPanel(/^sức mạnh/, ['nv', 'char', 'hero', 'info', 'stat', 'attr'], /nhân vật|thuộc tính|tiềm năng|chỉ số/)) return { ok: false, why: 'không mở được bảng Tiềm năng (Sức mạnh / Thân pháp…)', soi: soi('tiềm năng: không thấy bảng') };
   let free = readNum(null, TN_RE);
   if (!free) { await closeAll(); return { ok: true, skip: free === 0 ? 'không còn điểm tiềm năng' : 'không đọc được số điểm tiềm năng', soiOnce: free == null ? soi('tiềm năng: không đọc được số điểm') : null }; }
@@ -160,7 +236,9 @@ async function openKn() { return openPanel(/điểm kỹ năng|kỹ năng còn|�
 function lvlOfRow(r) { const n = txt(r).replace(/[+＋]/g, '').trim(); if (/^\d{1,2}$/.test(n)) return +n;   // ô chiêu: chỉ có số cấp
   const m = /(?:cấp|lv\.?|level)\s*(\d+)|(\d+)\s*\/\s*\d+/i.exec(txt(r)); return m ? +(m[1] || m[2]) : null; }
 async function kyNang(o) {
-  const list = (o.list || []).filter(x => x && String(x.ten || '').trim()); if (!list.length) return { ok: true, skip: 'danh sách kỹ năng trống' };
+  const list = (o.list || []).filter(x => x && String(x.ten || '').trim());
+  try { const g = await kyNangGame(list); if (g) return g; } catch {}
+  if (!list.length) return { ok: true, skip: 'danh sách kỹ năng trống' };
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('kỹ năng: không thấy bảng') };
   let free = readNum(null, KN_RE);
   if (!free) { await closeAll(); return { ok: true, skip: free === 0 ? 'không còn điểm kỹ năng' : 'không đọc được số điểm kỹ năng', soiOnce: free == null ? soi('kỹ năng: không đọc được số điểm') : null }; }
@@ -191,6 +269,7 @@ async function kyNang(o) {
   return { ok: true, msg: 'cộng kỹ năng: ' + got.join(', ') + (free ? ` · còn ${free} điểm` : '') + (miss.length ? ` · không thấy ${miss.join(', ')}` : '') };
 }
 async function quetKn() {
+  try { if (await openTab('#t-skill', 'kn', 'skill')) { await sleep(300); const S = G('S') || {}, out = [], seen = new Set(); for (const id of skIds()) { const ten = skName(id); if (ten && !seen.has(ten)) { seen.add(ten); out.push({ ten, cap: (S.sk || {})[id] | 0 }); } } if (out.length) { const free = S.skPts != null ? S.skPts | 0 : readNum(null, KN_RE); await closeAll(); return { ok: true, list: out, free }; } } } catch {}
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('quét kỹ năng: không thấy bảng') };
   const seen = new Set(), out = [];
   for (const x of knRows()) { if (x.ten && !seen.has(x.ten) && x.ten.length < 40) { seen.add(x.ten); out.push({ ten: x.ten, cap: lvlOfRow(x.r) }); } }

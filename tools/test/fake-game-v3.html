@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf8"><title>Võ Lâm Idle</title>
+<!-- [1.7.2] cấu trúc bảng thật (game 1041, đối chiếu Doanh Trại + Soi kimhung1): #panel > #t-char (.plus[data-a] → ô nhập #apN/#apOk), #t-skill (.plus[data-id], KHÔNG có chữ tên chiêu — tên ở G('SK')),
+     chưa phái: #todoBox .todochip "Gia nhập môn phái" → #modal #mBody [data-j=mã] → #askBox [data-a=1]. -->
+<style>.hidden{display:none}</style>
+<div id="app"><span id="lv">20</span><div id="toast"></div>
+<div id="nav"><button class="vn-n21" data-n="nv"></button><button class="vn-n21" data-n="dc"></button><button class="vn-n21" data-n="kn"></button><button class="vn-n21" data-n="ht"></button></div>
+<main id="panel" class="hidden"><div id="u20wh"><span id="u20wt"></span><button id="u20wx">✕</button></div>
+ <div class="tab hidden" id="t-log"><div class="todo" id="todoBox"><b>Việc cần làm</b></div></div>
+ <div class="tab hidden" id="t-char"></div><div class="tab hidden" id="t-skill"></div></main>
+<div id="modal" class="hidden"><div id="mBody"></div><button id="mClose">✕</button></div></div>
+<script>
+const $ = s => document.querySelector(s);
+const SKD = { shaolin: [['s1', 'Thiếu Lâm Quyền Pháp'], ['s2', 'Thiếu Lâm Côn Pháp'], ['s3', 'Hàng Long Bất Vũ'], ['s4', 'Kim Chung Tráo']] };
+const CH = window.CH = { name: 'kimhung33', lvl: 20, sex: 0, fac: 'shaolin', attr: { str: 35, dex: 25, vit: 25, eng: 15 }, attrPts: 7, skPts: 4, sk: { s1: 1, s2: 0, s3: 9, s4: 0 }, main: 's3', apInput: true, joins: [] };
+window.H5 = { G: k => k === 'S' ? { name: CH.name, fac: CH.fac, sex: CH.sex, lvl: CH.lvl, attr: CH.attr, attrPts: CH.attrPts, skPts: CH.skPts, sk: CH.sk, main: CH.main } : k === 'SK' ? Object.fromEntries(Object.values(SKD).flat().map(([id, n]) => [id, { n }])) : null, st: {} };
+const toast = m => { $('#toast').textContent = m; };
+function tab(id, title) { $('#panel').classList.remove('hidden'); document.body.classList.add('u20win'); $('#u20wt').textContent = title; for (const t of document.querySelectorAll('.tab')) t.classList.toggle('hidden', t.id !== id); }
+function drawChar() { tab('t-char', 'Nhân vật'); $('#t-char').innerHTML = `<div>Tiềm năng <b>${CH.attrPts}</b></div>` + [['str', 'Sức mạnh'], ['dex', 'Thân pháp'], ['vit', 'Sinh khí'], ['eng', 'Nội công']].map(([k, n]) => `<div class="ar"><span>${n}</span><b>${CH.attr[k]}</b><button class="plus" data-a="${k}" ${CH.attrPts ? '' : 'disabled'}>+</button></div>`).join('');
+  for (const b of document.querySelectorAll('#t-char .plus')) b.onclick = () => { const k = b.dataset.a; if (!CH.apInput) { if (CH.attrPts) { CH.attrPts--; CH.attr[k]++; drawChar(); } return; }
+    document.body.insertAdjacentHTML('beforeend', `<div id="apBox"><input id="apN" value="1"><button id="apOk">OK</button></div>`);
+    $('#apOk').onclick = () => { const n = Math.max(0, Math.min(CH.attrPts, +$('#apN').value | 0)); CH.attrPts -= n; CH.attr[k] += n; $('#apBox').remove(); drawChar(); }; }; }
+function drawSkill() { tab('t-skill', 'Kỹ năng'); const L = SKD[CH.fac] || [];
+  $('#t-skill').innerHTML = `<div>Điểm kỹ năng còn: ${CH.skPts}</div><div class="grid">` + L.map(([id]) => `<div class="u2k" data-id="${id}"><i style="background-image:url(img/s/${id}.png)"></i><u>${CH.sk[id] | 0}</u><button class="plus" data-id="${id}" ${CH.skPts && (CH.sk[id] | 0) < CH.lvl ? '' : 'disabled'}>+</button></div>`).join('') + `</div>`;
+  for (const b of document.querySelectorAll('#t-skill .plus')) b.onclick = () => { if (CH.skPts <= 0) return; CH.skPts--; CH.sk[b.dataset.id] = (CH.sk[b.dataset.id] | 0) + 1; drawSkill(); }; }
+function drawTodo() { $('#todoBox').innerHTML = '<b>Việc cần làm</b>' + (/^vo/.test(CH.fac) ? '<button class="chip2 todochip" data-i="0">⚑ Gia nhập môn phái</button>' : ''); const c = $('#todoBox .todochip'); if (c) c.onclick = openJoin; }
+function openJoin() { $('#modal').classList.remove('hidden'); const F = [['shaolin', 'Thiếu Lâm', 0], ['tianwang', 'Thiên Vương', 0], ['emei', 'Nga My', 1], ['tianren', 'Thiên Nhẫn', 3]];
+  $('#mBody').innerHTML = F.map(([c, n, s]) => `<button data-j="${c}" ${(s === 1 && CH.sex === 0) ? 'disabled' : ''}><b>${n}</b><small>Hệ ${s} · nhiều chữ mô tả phái dài hơn 24 ký tự</small></button>`).join('');
+  for (const b of document.querySelectorAll('#mBody [data-j]')) b.onclick = () => { CH.joins.push(b.dataset.j); document.body.insertAdjacentHTML('beforeend', `<div id="askBox">Gia nhập?<button data-a="1">Đồng ý</button><button data-a="0">Hủy</button></div>`);
+    $('#askBox [data-a="1"]').onclick = () => { CH.fac = b.dataset.j; $('#askBox').remove(); $('#modal').classList.add('hidden'); toast('Gia nhập thành công'); drawTodo(); }; $('#askBox [data-a="0"]').onclick = () => $('#askBox').remove(); }; }
+$('#mClose').onclick = () => $('#modal').classList.add('hidden');
+$('#u20wx').onclick = () => { $('#panel').classList.add('hidden'); document.body.classList.remove('u20win'); };
+for (const b of document.querySelectorAll('.vn-n21')) b.onclick = () => ({ nv: drawChar, kn: drawSkill })[b.dataset.n]?.();
+drawTodo();
+</script>
