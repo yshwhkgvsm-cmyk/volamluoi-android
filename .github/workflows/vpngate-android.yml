@@ -25,7 +25,7 @@ jobs:
           node tools/bundle.js
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+          chmod +x gradlew && ./gradlew --no-daemon assembleVllDebug
       - name: Tải OpenVPN for Android (F-Droid)
         run: |
           curl -s https://f-droid.org/api/v1/packages/de.blinkt.openvpn | tee pk.json

@@ -43,7 +43,8 @@
   // ---- tab ----
   for (const b of $$('nav button')) b.onclick = () => { for (const x of $$('nav button')) x.classList.toggle('on', x === b); for (const s of $$('section')) s.classList.toggle('on', s.id === b.dataset.t); render(true); };
   if (typeof H.gateInfo !== 'function') { const g = document.querySelector('#cIpMode option[value=gate]'); if (g) g.remove(); const b = $('#preTao3'); if (b) b.remove(); }
-  if (call('platform') === 'windows') { document.title = 'Võ Lâm Lười Windows'; $('#plat').textContent = 'Windows VPS'; const t = $('#pinTip'); if (t) t.textContent = 'Trên VPS: tắt chế độ ngủ của Windows; thu nhỏ cửa sổ vẫn chạy. Đổi VPN cần OpenVPN (có OpenVPN GUI) — mở app bằng Run as administrator để app tự chạy openvpn.exe.'; }
+  { const br = call('brand'); if (br && br !== 'Võ Lâm Lười') { $('#brand').textContent = br; document.title = br; const t = $('#pinTip'); if (t) t.textContent = t.textContent.replace('Võ Lâm Lười', br); } }   // bản VLL Luan Pham
+  if (call('platform') === 'windows') { document.title = (call('brand') || 'Võ Lâm Lười') + ' Windows'; $('#plat').textContent = 'Windows VPS'; const t = $('#pinTip'); if (t) t.textContent = 'Trên VPS: tắt chế độ ngủ của Windows; thu nhỏ cửa sổ vẫn chạy. Đổi VPN cần OpenVPN (có OpenVPN GUI) — mở app bằng Run as administrator để app tự chạy openvpn.exe.'; }
   if (call('multiProfile') === 'false') $('#warn').innerHTML = '<div class="banner">⚠ WebView của máy chưa hỗ trợ nhiều hồ sơ — không chạy được nhiều acc cùng lúc. Hãy cập nhật <b>Android System WebView</b> / Chrome trên CH Play.</div>';
 
   // ---- Chạy ----

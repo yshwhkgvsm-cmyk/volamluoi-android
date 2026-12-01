@@ -7,7 +7,11 @@ const fs = require('fs'), path = require('path');
 const { createVpn, rdpPeers } = require('./vpn-win');
 const { createGate } = require('./vpngate');
 
-const GAME_URL = 'https://volamidle.pages.dev/', GAME_ORIGIN = 'https://volamidle.pages.dev';
+// bản: không có game.json = Võ Lâm Lười (volamidle.pages.dev, như cũ); game.json { name, url } = bản khác (VLL Luan Pham)
+const GAME = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'game.json'), 'utf8')); } catch { return {}; } })();
+const BRAND = GAME.name || 'Võ Lâm Lười';
+const GAME_URL = GAME.url || 'https://volamidle.pages.dev/', GAME_ORIGIN = GAME_URL.replace(/\/+$/, '');
+if (GAME.name) app.setName(GAME.name);   // dữ liệu (acc, cài đặt) để riêng, không lẫn với Võ Lâm Lười
 const MAX_SLOTS = 8, NAV_H = 34;
 const IP_URLS = ['http://api.ipify.org', 'http://ipv4.icanhazip.com', 'http://ifconfig.me/ip'];
 
@@ -167,6 +171,7 @@ const H = {
   soi: () => { const cur = mode.startsWith('slot:') ? +mode.slice(5) : -1; slots.forEach(s => { if (s.view && (cur < 0 || s.i === cur)) toUi(`window.vllSoi&&vllSoi(${s.i})`); }); },
   enc, dec,
   multiProfile: () => 'true',
+  brand: () => BRAND, gameUrl: () => GAME_URL,
   platform: () => 'windows',
   dropProfile: u => { const ses = session.fromPartition('persist:' + profileOf(u)); ses.clearStorageData().catch(() => { }); ses.clearCache().catch(() => { }); },
   toast: m => toUi(`(()=>{const d=document.createElement('div');d.textContent=${JSON.stringify(String(m))};d.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;z-index:99999;font:14px sans-serif;opacity:.95';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)})()`),
@@ -218,7 +223,7 @@ app.whenReady().then(async () => {
   const netstat = () => new Promise(res => require('child_process').execFile('netstat', ['-n', '-p', 'TCP'], { windowsHide: true, timeout: 15000 }, (e, so) => res(rdpPeers(String(so || '')))));
   gate = createGate({ dataDir: app.getPath('userData'), log: m => toUi(`console.log(${JSON.stringify(m)})`), rdpRoutes: () => process.platform === 'win32' ? netstat() : Promise.resolve([]) });
   gate.info().then(i => { gateInfoCache = i; }).catch(() => { });
-  win = new BaseWindow({ width: 1366, height: 820, title: `Võ Lâm Lười Windows ${app.getVersion()}`, backgroundColor: '#000000', icon: path.join(__dirname, 'icon.png') });
+  win = new BaseWindow({ width: 1366, height: 820, title: `${BRAND} Windows ${app.getVersion()}`, backgroundColor: '#000000', icon: path.join(__dirname, 'icon.png') });
   const prefUi = { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false };
   uiView = new WebContentsView({ webPreferences: { ...prefUi, partition: 'persist:vll-ui' } });
   navView = new WebContentsView({ webPreferences: { ...prefUi, partition: 'persist:vll-ui' } });

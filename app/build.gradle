@@ -10,8 +10,8 @@ android {
         applicationId 'vn.hungle.vll'
         minSdk 26
         targetSdk 34
-        versionCode 10
-        versionName '1.7.0'
+        versionCode 11
+        versionName '1.7.1'
     }
 
     // Khóa ký cố định (tệp vll.jks trong dự án) → bản build sau cài đè được lên bản trước, không mất danh sách acc.
@@ -30,7 +30,23 @@ android {
             minifyEnabled false
         }
     }
-    buildFeatures { aidl true }
+    buildFeatures { aidl true; buildConfig true }
+    // 2 bản dùng chung mã: vll = Võ Lâm Lười (volamidle.pages.dev, như cũ) · luanpham = VLL Luan Pham (volam-idle.duckdns.org, cài song song)
+    flavorDimensions 'game'
+    productFlavors {
+        vll {
+            dimension 'game'
+            applicationId 'vn.hungle.vll'
+            resValue 'string', 'app_name', 'Võ Lâm Lười'
+            buildConfigField 'String', 'GAME_URL', '"https://volamidle.pages.dev/"'
+        }
+        luanpham {
+            dimension 'game'
+            applicationId 'vn.hungle.vll.luanpham'
+            resValue 'string', 'app_name', 'VLL Luan Pham'
+            buildConfigField 'String', 'GAME_URL', '"https://volam-idle.duckdns.org/"'
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

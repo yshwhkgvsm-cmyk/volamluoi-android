@@ -2,7 +2,8 @@
 'use strict';
 const { ipcRenderer } = require('electron');
 const fs = require('fs'), path = require('path');
-const GAME_ORIGIN = 'https://volamidle.pages.dev';
+let GAME_ORIGIN = 'https://volamidle.pages.dev';
+try { const g = JSON.parse(fs.readFileSync(path.join(__dirname, 'game.json'), 'utf8')); if (g.url) GAME_ORIGIN = g.url.replace(/\/+$/, ''); } catch {}
 if (window.top === window && location.origin === GAME_ORIGIN) {
   window.VLLAndroid = {
     send: j => ipcRenderer.send('vll:game', String(j)),

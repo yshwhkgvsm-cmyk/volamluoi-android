@@ -9,3 +9,5 @@ windows/dist/
 windows/ui/
 windows/game/
 tools/test/shot-*.png
+windows/dist-lp/
+windows/game.json

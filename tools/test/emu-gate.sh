@@ -4,7 +4,7 @@ set -u
 N=${VLL_ROUNDS:-6}; WANT=${VLL_WANT:-5}
 adb wait-for-device
 adb install -r -g ovpn.apk || { echo "không cài được OpenVPN for Android"; exit 1; }
-adb install -r -g app/build/outputs/apk/debug/app-debug.apk || exit 1
+adb install -r -g app/build/outputs/apk/vll/debug/app-vll-debug.apk || exit 1
 adb shell appops set de.blinkt.openvpn ACTIVATE_VPN allow
 adb shell pm grant de.blinkt.openvpn android.permission.POST_NOTIFICATIONS 2>/dev/null
 adb shell pm grant vn.hungle.vll android.permission.POST_NOTIFICATIONS 2>/dev/null

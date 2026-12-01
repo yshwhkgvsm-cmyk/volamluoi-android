@@ -3,7 +3,7 @@ const { ipcRenderer, webFrame } = require('electron');
 // → client (preload ở khung trên) không đọc được trận. Đặt sẵn đúng như Hùng chọn trong Tùy chọn: Theo cửa sổ + PC, Cỡ chữ Lớn,
 // Tiết kiệm pin, Ẩn người chơi khác (chỉ là thiết lập hiển thị của trình duyệt, không phải bản lưu nhân vật). Đang ở khung.html → về index.html.
 try {
-  if (/volamidle/.test(location.hostname)) {
+  if (/volamidle|volam-idle/.test(location.hostname)) {   // cả bản VLL Luan Pham (volam-idle.duckdns.org)
     const rd = k => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
     const kh = rd('h5.khung'), khOk = kh.res === 'win' && kh.ui === 'pc';
     if (!khOk) localStorage.setItem('h5.khung', JSON.stringify({ ...kh, res: 'win', chon: 1, ui: 'pc' }));

@@ -42,8 +42,8 @@ import java.nio.charset.StandardCharsets;
  * Ô game luôn được bày trên màn hình (bị bảng điều khiển che) để game không bị tạm dừng vẽ.
  */
 public class MainActivity extends Activity {
-    static final String GAME_URL = "https://volamidle.pages.dev/";
-    static final String GAME_ORIGIN = "https://volamidle.pages.dev";
+    static final String GAME_URL = BuildConfig.GAME_URL;   // theo bản: Võ Lâm Lười / VLL Luan Pham
+    static final String GAME_ORIGIN = GAME_URL.replaceAll("/+$", "");
     static final int MAX_SLOTS = 8;
 
     final Handler main = new Handler(Looper.getMainLooper());
@@ -323,6 +323,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String vpnInfo() { return vpn().info(); }
         @JavascriptInterface public String gateInfo() { return gate().info(); }
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public String brand() { return getString(R.string.app_name); }
+        @JavascriptInterface public String gameUrl() { return GAME_URL; }
         @JavascriptInterface public void vpnList(final String id, final String ignored) { main.post(() -> vpn().list(r -> proxyDone(id, r))); }
         /** json {user,pass}: mở trình chọn tệp .ovpn (chọn nhiều), thêm vào app OpenVPN. */
         @JavascriptInterface public void vpnImport(final String id, final String json) {
