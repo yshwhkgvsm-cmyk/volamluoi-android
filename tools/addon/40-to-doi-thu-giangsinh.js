@@ -79,9 +79,9 @@ async function toDoi(a) {
   if (!mw && $('#vnMoiIc') && vis($('#vnMoiIc'))) { $('#vnMoiIc').click(); mw = await waitFor(() => $('#xwPtMoi'), 3000); }
   if (mw) { const q = quyet((mw.querySelector('.xm') || mw).textContent); const b = q && mw.querySelector(`[data-b="${q}"]`); if (b) { b.click(); await sleep(1500); return out({ ok: true, msg: 'lời mời tổ đội → ' + (q === 'y' ? 'đồng ý' : 'từ chối') }); } if (!q) { const x = mw.querySelector('.xwx, [data-b="x"]'); if (x) x.click(); } }
   if (team.length < 2) return out({ ok: true, skip: 'nhóm chỉ có 1 nhân vật' });
-  const P = PT(), mem = new Set((P.mem || []).map(m => norm(m.name)));
-  const realLead = !!(P.me && P.me.leader);
-  if (inP() ? !realLead : (!lead || lead !== my)) return out({ ok: true, skip: inP() ? `đã trong tổ (${mem.size} người)` : lead ? `chờ trưởng tổ ${a.leader} mời` : 'chờ biết tên trưởng tổ' });
+  const P = PT(), mem = new Set((P.mem || P.members || []).map(m => norm(typeof m === 'string' ? m : (m && (m.name || m.n || m.ten)))));
+  // [1.8.5] trưởng tổ = ô 1 (bảng điều khiển gửi tên) — xác định theo TÊN, không dựa PT.me.leader (game thật có thể không có trường này → trước đây trưởng tổ mời 1 người là thôi)
+  if (!lead || lead !== my) return out({ ok: true, skip: inP() ? `đã trong tổ (${mem.size || '?'} người)` : lead ? `chờ trưởng tổ ${a.leader} mời` : 'chờ biết tên trưởng tổ (ô 1)' });
   // 2) trưởng tổ mời hết người còn thiếu (tối đa 8 người / tổ)
   const miss = (a.team || []).filter(n => norm(n) !== my && !mem.has(norm(n)));
   if (!miss.length) return out({ ok: true, skip: `tổ đủ ${mem.size} người` });

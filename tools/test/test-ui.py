@@ -17,6 +17,8 @@ window.VLLHost = {
     if (ch === 'lab:sched:cmd') rep(i, ['lab:sched:reply', args[0], { ok: true, got: ['điểm danh'], knbDone: true }]);
     if (ch === 'vll:cmd' && args[1] === 'phatTrien') rep(i, ['vll:reply', args[0], { ok: true, lines: ['phái: đã vào Thiên Nhẫn'], lvl: 11 }]);
     if (ch === 'vll:cmd' && args[1] === 'doiKnb') rep(i, ['vll:reply', args[0], { ok: true, bought: 1000, total: 1000, knbLoai: 'KNB thường' }]);
+    if (ch === 'vll:cmd' && args[1] === 'tenNv') rep(i, ['vll:reply', args[0], { ok: true, ten: 'nv' + i }]);
+    if (ch === 'vll:cmd' && args[1] === 'toDoi') rep(i, ['vll:reply', args[0], { ok: true, inParty: true, n: 8, ten: 'nv' + i }]);
     if (ch === 'ui:cmd' && args[0] === 'delegate') rep(i, ['game:delegated']); },
   setProxy: (id, j) => { const p = JSON.parse(j); __calls.push(['setProxy', p && p.host]); setTimeout(() => vllOnProxy(id, JSON.stringify(p ? { ok: true, ip: '103.9.9.' + p.host.split('.')[3] } : { ok: true, ip: '45.1.1.1' })), 50); },
   checkProxy: (id, j) => { const p = JSON.parse(j); setTimeout(() => vllOnProxy(id, JSON.stringify(p.host === '9.9.9.9' ? { ok: false, why: 'hết thời gian' } : { ok: true, ip: '103.9.9.' + p.host.split('.')[3] })), 50); },
@@ -74,8 +76,7 @@ with sync_playwright() as p:
     pg.fill('#cPhut', '180'); pg.press('#cPhut', 'Tab'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).phut") == 180, 'gõ 180 phút')
     pg.fill('#cPhut', '1'); pg.press('#cPhut', 'Tab')
     chk(pg.input_value('#cHe') == 'hoa' and pg.input_value('#cSex') == 'nu', 'mặc định tạo nhân vật hệ Hỏa, Nữ')
-    chk(pg.is_checked('#cThe') and pg.input_value('#cTheK') == 'giu', 'mặc định: kiểm Thẻ Giao Dịch trước khi đổi KNB, chưa bật được thì giữ vạn')
-    pg.select_option('#cTheK', 'doi'); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).theKhong") == 'doi', 'đổi tùy chọn "vẫn đổi (ra KNB khóa)"'); pg.select_option('#cTheK', 'giu')
+    chk(pg.is_checked('#cThe') and not pg.locator('#cTheK').count() and 'mọi acc' in pg.inner_text('#theBox'), '[1.8.5] mặc định: mỗi lần vào game bật Tự mua Thẻ GD; đổi KNB mỗi ngày mọi acc (bỏ lựa chọn "giữ vạn")')
     chk(pg.locator('#tPhai input[type=radio]').count() == 10 and pg.is_checked('#tPhai input[name=ph_hoa][value="Thiên Nhẫn"]'), 'bảng phái: 5 hệ × 2 phái, Hỏa mặc định Thiên Nhẫn')
     pg.check('#tPhai input[name=ph_hoa][value="Cái Bang"]'); pg.wait_for_timeout(100); chk(pg.evaluate("JSON.parse(localStorage.getItem('vll.cfg')).phai.hoa") == 'Cái Bang', 'chọn Cái Bang cho hệ Hỏa')
     pg.check('#tPhai input[name=ph_kim][value="Thiếu Lâm"]'); pg.wait_for_timeout(100); pg.select_option('#cHe', 'kim'); pg.wait_for_timeout(150)

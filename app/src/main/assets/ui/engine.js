@@ -6,10 +6,10 @@
   const vnDay = t => new Date((t || Date.now()) + 7 * 3600e3).toISOString().slice(0, 10);
   const DEFAULT_CFG = { dt: false, dg: false, wb: false, tower: false, bossHK: false, autoFight: false, dtReward: 'xp', dtRewardOrder: ['xp', 'item', 'gold', 'luck'], farmMap: '', bossReturn: 'farm' };
   const DEF = () => ({ nhom: 4, phut: 30, dangKy: true, taoNv: true, he: 'hoa', sex: 'nu', tenKieu: 'user', tenTien: '', knb: true, hb: true, uyThac: true, lap: false, vaoGame: 5,
-    ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
+    ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'doi',
     phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
     nghi: 10, tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [], knChinh: true, knDs: {},
-    toDoi: false, thu: false, gui: { on: false, to: '', knb: true, giu: 0, pho: true, hkmp: true, bk: true, them: '' }, gs: { on: false, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 },
+    toDoi: true, thu: false, gui: { on: false, to: '', knb: true, giu: 0, pho: true, hkmp: true, bk: true, them: '' }, gs: { on: false, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 },
       ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
     cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca',
     uyKhiXong: false, knPhai: {}, pxKieu: 'auto', nhomPx: 0 });   // pxKieu: kiểu proxy khi dòng không ghi http:// / socks5:// · nhomPx: 4 = nhóm qua proxy chỉ mở 4 acc   // [LuoiSpeed] chỉ ủy thác khi quà/KNB + Hồng Bao xong · kỹ năng theo phái: { mã phái: { duong, routes: { tên đường: [{ten,max}] } } }                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
@@ -109,6 +109,15 @@
     const choErr = msg => Object.assign(new Error(msg), { cho: true });
     const HE_TEN = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ' };
     const nvTen = () => `hệ ${HE_TEN[cfg.he] || cfg.he} ${cfg.sex === 'nam' ? 'Nam' : 'Nữ'}`;
+    // [1.8.5] tổ đội: trưởng tổ = ô 1 của nhóm (chỉ khi ô 1 lỗi / đã đóng mới lấy ô đang chơi kế tiếp)
+    const tenSlot = x => x && ((x.status && x.status.name) || x.ten);
+    const dangChoi = () => slots.slice(0, 8).filter(x => x && x.phase === 'ingame');
+    const leaderTen = () => { const s0 = slots[0]; if (s0 && s0.st !== 'lỗi' && s0.phase !== 'closed') return tenSlot(s0) || ''; const v = dangChoi()[0]; return (v && tenSlot(v)) || ''; };
+    const toDoiLan = async (i) => {
+      const vao = dangChoi(), team = vao.filter(tenSlot).map(tenSlot);
+      const r = await vCmd(i, 'toDoi', { team, leader: leaderTen(), full: vao.length > 1 && team.length === vao.length }, T('toDoiCmd', 45000));
+      if (r && r.ten && slots[i]) slots[i].ten = r.ten; return r || {};
+    };
     const tenOf = (acc) => cfg.tenKieu === 'tien' && cfg.tenTien ? cfg.tenTien + String(accs.indexOf(acc) + 1) : acc.user;
     function creds(acc, x) {
       let pass = ''; try { pass = host.dec(acc.pass) || ''; } catch {}
@@ -158,6 +167,18 @@
       if (acc.char !== 'ok') { acc.char = 'ok'; saveAccs(); if (canNv) log(`${acc.user}: ✅ đã tạo nhân vật, vào game`); }
       if (acc.reg !== 'ok') { acc.reg = 'ok'; saveAccs(); }   // [1.8.3] vào được game = tài khoản đã có (acc nhập với dấu "chưa đăng ký")
       if (cfg.toDoi) { const t = await vCmd(i, 'tenNv', {}, T('tenNv', 8000)); if (t && t.ten && slots[i]) slots[i].ten = t.ten; }   // [1.8.2] đọc tên nhân vật ngay → các ô khác biết trưởng tổ / người cùng nhóm sớm
+      // [1.8.5] TỔ ĐỘI NGAY KHI VÀO GAME (trước quà / KNB / kỹ năng): ô 1 là trưởng tổ mời 7 ô còn lại, các ô kia chờ nhận lời mời của ô 1 (tối đa 90 giây)
+      if (cfg.toDoi && !chiDk) {
+        set('tổ đội'); const het = now() + T('toDoiDau', 90000); let r = {}, lastM = '';
+        while (now() < het) {
+          r = await toDoiLan(i); chk();
+          const m = r.ok ? (r.msg || '') : 'lỗi: ' + (r.why || '?'); if (m && m !== lastM) { lastM = m; log(`${acc.user}: tổ đội — ${m}`); }
+          const me = r.ten || (slots[i] && slots[i].ten), lead = leaderTen();
+          if (me && lead && me === lead) { if (r.inParty && r.n >= dangChoi().length && dangChoi().length > 1) break; }   // trưởng tổ: đủ người thì thôi
+          else if (r.inParty || r.skip === 'nhóm chỉ có 1 nhân vật') break;   // thành viên: đã vào tổ
+          await sleep(T('toDoiNhanh', 4000));
+        }
+      }
       if (chiDk && !cfg.dkUyThac) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký + tạo NV: xong là đóng
       host.send(i, 'lab:auto:cfg', [AUTO()]);
       if (!chiDk) {   // chế độ "chỉ đăng ký + ủy thác": bỏ quà / phát triển / thời gian chơi, ủy thác ngay
@@ -167,7 +188,7 @@
         log(`${acc.user}: quà ${d.ok ? (d.got && d.got.length ? d.got.join(', ') : 'đã nhận hết') : 'lỗi: ' + (d.err || '?')}`);
         if (cfg.knb) {
           set('thẻ GD + đổi KNB');
-          const k = await vCmd(i, 'doiKnb', { the: cfg.the !== false, theKhong: cfg.theKhong, theAt: acc.theAt || 0 }, T('knb', 180000)); chk();
+          const k = await vCmd(i, 'doiKnb', { the: cfg.the !== false, theKhong: 'doi', theAt: acc.theAt || 0 }, T('knb', 180000)); chk();
           if (k.theBought) { acc.theAt = now(); saveAccs(); }
           if (k.soi) addSoi(acc, k.soi);
           // [1.8.4] giữ vạn vì chưa đủ điều kiện thẻ (cấp < 100…) = xong, vẫn ủy thác
@@ -183,11 +204,8 @@
       let ptAt = now(), tdAt = 0, tdMsg = '', tdGap = T('toDoiNhanh', 8000);
       while (now() < ctx.deadline) {
         chk(); await sleep(Math.min(T('tick', 5000), Math.max(10, ctx.deadline - now())));
-        if (cfg.toDoi && now() - tdAt >= tdGap) {   // tự tổ đội: các acc đang mở cùng nhóm (≤ 8) vào chung 1 tổ, trưởng tổ = ô đầu nhóm (ô số nhỏ nhất đang trong game)
-          tdAt = now(); const ten = x => x && ((x.status && x.status.name) || x.ten);
-          const vao = slots.slice(0, 8).filter(x => x && x.phase === 'ingame'), team = vao.filter(ten).map(ten);
-          const r = await vCmd(i, 'toDoi', { team, leader: (vao[0] && ten(vao[0])) || '', full: vao.length > 1 && team.length === vao.length }, T('toDoiCmd', 45000)); chk();
-          if (r.ten && slots[i]) slots[i].ten = r.ten;   // tên nhân vật của ô (để các ô khác biết mà mời / nhận lời)
+        if (cfg.toDoi && now() - tdAt >= tdGap) {   // tự tổ đội (tiếp tục trong lúc chơi): ô 1 là trưởng tổ
+          tdAt = now(); const r = await toDoiLan(i); chk();
           tdGap = r.inParty && !/mời /.test(r.msg || '') ? T('toDoi', 45000) : T('toDoiNhanh', 8000);   // chưa vào tổ / còn mời → hỏi lại sau 8 giây
           const m = r.ok ? (r.msg || '') : 'lỗi: ' + (r.why || '?'); if (m && m !== tdMsg) { tdMsg = m; log(`${acc.user}: tổ đội — ${m}`); }
         }

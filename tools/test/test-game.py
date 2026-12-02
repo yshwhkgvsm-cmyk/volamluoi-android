@@ -59,11 +59,9 @@ with sync_playwright() as p:
     pg.evaluate("KTC.knb = 0; H5.st.wallet.van = 2000; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
     chk(r['ok'] and not r.get('theBought') and pg.evaluate('KTC.theMua') == 1, 'thẻ còn hạn → không mua lại, đổi luôn: ' + str((r.get('the') or {}).get('how')))
     pg.evaluate("CH.buf = {}; H5.st.wallet.knbk = 50; KTC.knb = 0; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
-    chk(r.get('skip') and r.get('giu') and pg.evaluate('KTC.knb') == 0 and 'giữ vạn' in r['why'], 'không đủ KNB khóa mua thẻ + "giữ vạn" → không đổi KNB: ' + r['why'][:70])
-    r = cmd('doiKnb', {'the': True, 'theKhong': 'doi', 'theAt': 0})
-    chk(r['ok'] and pg.evaluate('KTC.knb') == 1000 and r.get('knbLoai') == 'KNB khóa', 'không có thẻ + "vẫn đổi" → đổi ra KNB khóa')
-    pg.evaluate("CH.lvl = 90; KTC.knb = 0; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
-    chk(r.get('skip') and r.get('giu') and r.get('ok') and 'cấp 90' in r['why'], '[1.8.4] nhân vật dưới cấp 100 → không mở Trợ Thủ / Kỳ Trân Các, giữ vạn = xong (vẫn ủy thác)')
+    chk(r['ok'] and not r.get('skip') and pg.evaluate('KTC.knb') == 1000 and r.get('knbLoai') == 'KNB khóa', '[1.8.5] không đủ KNB khóa mua thẻ → VẪN đổi KNB hằng ngày (ra KNB khóa)')
+    pg.evaluate("CH.lvl = 90; KTC.knb = 0; H5.st.wallet.van = 2000; 0"); r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
+    chk(r['ok'] and not r.get('skip') and pg.evaluate('KTC.knb') == 1000, '[1.8.5] nhân vật cấp 90 → vẫn đổi KNB hằng ngày (không theo cấp)')
     # Phát triển nhân vật: vào phái / tiềm năng / kỹ năng
     PT = {'phai': {'on': True, 'ten': 'Thiên Nhẫn', 'ds': ['Thiên Vương', 'Đường Môn', 'Thúy Yên', 'Thiên Nhẫn', 'Võ Đang']},
           'tn': {'on': True, 'rows': [{'tu': 1, 'den': 50, 'suc': 3, 'than': 2, 'sinh': 0, 'noi': 0}, {'tu': 51, 'den': 200, 'suc': 0, 'than': 0, 'sinh': 2, 'noi': 3}]},

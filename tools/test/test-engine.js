@@ -58,7 +58,7 @@ function fakeHost(behave) {
   const re = H.opened.find(o => o[1] === 'con1(tải lại)'); ok(re && re[2].autoLogin && !re[2].android.dangKy && re[2].android.taoNv && re[2].android.he === 'hoa' && re[2].android.sex === 'nu', 'đăng ký xong → tải lại ô để đăng nhập, bật tạo nhân vật hệ Hỏa Nữ');
   ok(S.accs.find(a => a.user === 'con1').reg === 'ok' && S.accs.find(a => a.user === 'con1').char === 'ok', 'con1: lưu đã đăng ký + đã có nhân vật');
   ok(H.sent.some(x => x[0] === 'con1' && x[1] === 'lab:sched:cmd' && x[2][1] === 'daily' && x[2][2].knbDone === true) && H.sent.some(x => x[0] === 'con1' && x[2][1] === 'hbAll'), 'vào game → nhận quà (không đổi KNB trong bước quà) + Hồng Bao');
-  const k1 = (H.knb || []).find(x => x[0] === 'con1'); ok(k1 && k1[1].the === true && k1[1].theKhong === 'giu' && !k1[1].theAt, 'đổi KNB: kiểm Thẻ Giao Dịch trước, chưa bật được thì giữ vạn');
+  const k1 = (H.knb || []).find(x => x[0] === 'con1'); ok(k1 && k1[1].the === true && k1[1].theKhong === 'doi' && !k1[1].theAt, '[1.8.5] đổi KNB: bật Tự mua Thẻ GD trước, rồi luôn đổi KNB hằng ngày');
   ok(S.accs.find(a => a.user === 'con1').theAt > 0, 'mua thẻ → nhớ giờ mua của acc (không mua lại trong 23 giờ)');
   ok(H.sent.some(x => x[0] === 'con1' && x[1] === 'lab:auto:cfg' && x[2][0].qua.knb === true && x[2][0].daily === false), 'gửi cài đặt quà cho ô (lịch tự động của client tắt, điều phối lo)');
   const done = Object.keys(S.cyc.done).map(id => S.accs.find(a => a.id === id).user).sort();
@@ -160,7 +160,7 @@ function fakeHost(behave) {
     E.start(); while (E.state().run.on && clock < 3 * 3600e3 + E.state().run.start) await sleep(1000); E.stop && E.stop();
     const by = u => H.moi.filter(x => x[0] === u).map(x => x[1]);
     const u0 = AA[0].user, seq = by(u0);
-    ok(seq[0] === 'nhanThu' && seq[1] === 'giangSinh' && seq[seq.length - 1] === 'guiChinh' && seq.includes('toDoi'), `thứ tự 1 acc: nhận thư → Giáng Sinh → (chơi: tổ đội) → gửi về acc chính: ${[...new Set(seq)].join(' → ')}`);
+    { const u = [...new Set(seq)]; ok(u.join() === 'toDoi,nhanThu,giangSinh,guiChinh', `[1.8.5] thứ tự 1 acc: tổ đội NGAY khi vào game → nhận thư → Giáng Sinh → gửi về acc chính: ${u.join(' → ')}`); }
     const g = H.moi.find(x => x[1] === 'guiChinh'); ok(g && g[2].to === 'AccChinh' && g[2].giu === 50 && g[2].knb && !g[2].hkmp && g[2].them.join('|') === 'Tinh Hồng|Huyền Tinh', 'gửi về acc chính: đúng tên, giữ 50 KNB, đúng loại đồ + từ khóa tách dấu phẩy');
     const td = H.moi.filter(x => x[1] === 'toDoi' && x[2].team.length === 3); ok(td.length && td.every(x => x[2].leader === x[2].team[0]) && new Set(td.map(x => x[2].team.join())).size >= 1 && td.every(x => x[2].team.length <= 8), 'tổ đội: gửi đủ 3 tên các ô cùng nhóm, trưởng tổ = ô đầu: ' + (td[0] ? td[0][2].team.join(', ') : 'chưa có'));
     const gs = H.moi.find(x => x[1] === 'giangSinh'); ok(gs && gs[2].keep === 1e6 && gs[2].hop, 'Giáng Sinh: gửi đúng cài đặt (giữ 100 vạn, nhận Hộp Quà)');
@@ -267,6 +267,27 @@ function fakeHost(behave) {
     ok(regN.join() === 'kh1,kh2' && dn('kh1') && dn('cu1') && dn('cu2'), `acc đã đăng ký + acc đăng ký được vẫn chạy xong (đã gửi đăng ký ${regN.length} lần: ${regN.join(',')})`);
     ok(!/kh[234][^\n]*thử lại sau/.test(L), 'acc chờ đăng ký không bị chạy lại ngay');
     ok(/⏸ chờ đăng ký/.test(L) && !S3.accs.filter(a => /^kh[234]$/.test(a.user)).some(a => S3.cyc.done[a.id]), 'acc bị chặn đăng ký: ⏸ chờ, chưa tính xong (lượt sau / IP khác đăng ký tiếp)');
+  }
+  // ---- [1.8.5] tổ đội 8 acc: ô 1 là trưởng tổ, mời 7 ô còn lại NGAY khi vào game; 7 ô kia vào tổ của ô 1 trước khi làm quà / thư ----
+  {
+    const st4 = mem(), H4 = fakeHost(() => ({})), party = new Set(), leaders = new Set(), order = [];
+    const E4 = createEngine({ host: H4, store: st4, now: () => clock, sleep: eSleep, setTimeout: fSet, clearTimeout: fClr, times: { tick: 60000, gap: 10 } }); H4.eng = E4;
+    const oSend = H4.send;
+    H4.send = (i, ch, args) => { const c = H4.live[i]; if (!c) return; const me = 'NV_' + c.user, rep = v => setImmediate(() => E4.onGame(i, ['vll:reply', args[0], v]));
+      if (ch === 'vll:cmd' && args[1] === 'tenNv') return rep({ ok: true, ten: me });
+      if (ch === 'vll:cmd' && args[1] === 'toDoi') { const a = args[2]; leaders.add(a.leader || '-'); order.push([c.user, 'toDoi']);
+        if (a.leader === me) { party.add(me); for (const n of a.team) if (n !== me) party.add('moi:' + n); return rep({ ok: true, ten: me, inParty: true, n: [...party].filter(x => !x.startsWith('moi:')).length, msg: 'mời' }); }
+        if (a.leader && party.has('moi:' + me)) { party.add(me); return rep({ ok: true, ten: me, inParty: true, msg: 'lời mời tổ đội → đồng ý' }); }
+        return rep({ ok: true, ten: me, inParty: party.has(me), skip: 'chờ trưởng tổ mời' }); }
+      if (ch === 'vll:cmd' && args[1] === 'nhanThu') order.push([c.user, 'nhanThu']);
+      oSend(i, ch, args); };
+    E4.addBulk('td', 1, 8, 'ENC', true);
+    E4.setCfg({ nhom: 8, phut: 1, toDoi: true, thu: true, knb: false, hb: false, uyThac: false, ip: false, dangKy: false, taoNv: false, phaiOn: false, tnOn: false, knOn: false, locAcc: 'tatca', lap: false });
+    E4.start(); while (E4.state().run.on) await sleep(1000);
+    const mems = [...party].filter(x => !x.startsWith('moi:'));
+    ok([...leaders].every(l => l === 'NV_td1' || l === '') && mems.length === 8, `trưởng tổ luôn là ô 1 (NV_td1), đủ 8 người vào tổ: ${mems.length} · trưởng tổ đã gửi: ${[...leaders].join(',')}`);
+    const firstThu = order.findIndex(x => x[1] === 'nhanThu'), joined = u => order.findIndex(x => x[0] === u && x[1] === 'toDoi');
+    ok(firstThu > 0 && ['td2', 'td5', 'td8'].every(u => joined(u) >= 0 && joined(u) < firstThu + 8), '7 ô còn lại vào tổ ngay khi vào game (trước khi nhận thư)');
   }
   console.log(`\n${pass}/${pass + fail} đạt`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

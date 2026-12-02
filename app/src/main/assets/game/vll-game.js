@@ -3731,11 +3731,8 @@ async function batTuMuaThe() {
   const on = !!cb.checked; const w = $('#u20wx'); if (w && visEl(w)) { w.click(); await sleep(300); }
   return on ? { ok: true, was } : { ok: false, why: 'bấm ô Tự mua Thẻ Giao Dịch nhưng không bật được' };
 }
-// [1.8.4] giu: true = chưa có thẻ vì ĐIỀU KIỆN (cấp < 100, KNB khóa < 200, thẻ Tự mua chưa có hiệu lực…) → giữ vạn là đúng, KHÔNG phải lỗi
-// (bản cũ coi là lỗi → "quà/KNB chưa xong → không ủy thác" với mọi acc cấp thấp)
+// [1.8.5] mỗi lần vào game LUÔN kiểm + bật "Tự mua Thẻ Giao Dịch" trong Trợ Thủ (mọi cấp) — không bật thì KNB đổi ra thành KNB khóa, không giao dịch được
 async function ensureThe(arg) {
-  const D0 = charData();
-  if (D0 && D0.lvl && D0.lvl < 100) return { ok: false, giu: true, why: `cấp ${D0.lvl} < 100, chưa dùng được Thẻ Giao Dịch → giữ vạn` };   // cấp thấp: không mở Trợ Thủ / Kỳ Trân Các
   const tu = await batTuMuaThe().catch(e => ({ ok: false, why: String(e && e.message) }));
   if (tu.ok) log(tu.was ? 'Trợ Thủ: Tự mua Thẻ Giao Dịch đã bật sẵn' : 'Trợ Thủ: đã bật Tự mua Thẻ Giao Dịch');
   else log('Trợ Thủ: ' + tu.why + ' → thử mua ở Kỳ Trân Các');
@@ -3795,12 +3792,10 @@ async function doiKnb(arg) {
   if (arg.the !== false) {
     the = await ensureThe(arg);
     log(the.ok ? `Thẻ Giao Dịch: ${the.how}` : `Thẻ Giao Dịch chưa bật được: ${the.why}`);
-    if (!the.ok && arg.theKhong !== 'doi') return the.giu
-      ? { ok: true, skip: true, giu: true, the, why: `giữ vạn, không đổi KNB — ${the.why}` }   // điều kiện chưa đủ: xong phần KNB, vẫn ủy thác
-      : { ok: false, skip: true, the, why: `chưa bật được Thẻ Giao Dịch (${the.why}) → giữ vạn, không đổi KNB`, soi: the.soi };
   }
+  // [1.8.5] đổi KNB bằng vạn MỖI NGÀY, không phụ thuộc cấp nhân vật / thẻ (thẻ chưa hiệu lực thì ra KNB khóa)
   const k = await buyKnb();
-  return { ok: !!k.ok, bought: k.bought, total: k.total, why: k.err, the, theBought: !!(the && the.bought), knbLoai: the && the.ok ? 'KNB thường' : 'KNB khóa' };
+  return { ok: !!k.ok, bought: k.bought, total: k.total, why: k.err, the, theBought: !!(the && the.bought), knbLoai: the && the.ok ? 'KNB thường' : 'KNB khóa', soi: the && the.soi };
 }
 ipcRenderer.on('vll:cmd', async (_e, rid, cmd, arg) => {
   if (cmd !== 'doiKnb' && cmd !== 'theGd') return;
@@ -4322,9 +4317,9 @@ async function toDoi(a) {
   if (!mw && $('#vnMoiIc') && vis($('#vnMoiIc'))) { $('#vnMoiIc').click(); mw = await waitFor(() => $('#xwPtMoi'), 3000); }
   if (mw) { const q = quyet((mw.querySelector('.xm') || mw).textContent); const b = q && mw.querySelector(`[data-b="${q}"]`); if (b) { b.click(); await sleep(1500); return out({ ok: true, msg: 'lời mời tổ đội → ' + (q === 'y' ? 'đồng ý' : 'từ chối') }); } if (!q) { const x = mw.querySelector('.xwx, [data-b="x"]'); if (x) x.click(); } }
   if (team.length < 2) return out({ ok: true, skip: 'nhóm chỉ có 1 nhân vật' });
-  const P = PT(), mem = new Set((P.mem || []).map(m => norm(m.name)));
-  const realLead = !!(P.me && P.me.leader);
-  if (inP() ? !realLead : (!lead || lead !== my)) return out({ ok: true, skip: inP() ? `đã trong tổ (${mem.size} người)` : lead ? `chờ trưởng tổ ${a.leader} mời` : 'chờ biết tên trưởng tổ' });
+  const P = PT(), mem = new Set((P.mem || P.members || []).map(m => norm(typeof m === 'string' ? m : (m && (m.name || m.n || m.ten)))));
+  // [1.8.5] trưởng tổ = ô 1 (bảng điều khiển gửi tên) — xác định theo TÊN, không dựa PT.me.leader (game thật có thể không có trường này → trước đây trưởng tổ mời 1 người là thôi)
+  if (!lead || lead !== my) return out({ ok: true, skip: inP() ? `đã trong tổ (${mem.size || '?'} người)` : lead ? `chờ trưởng tổ ${a.leader} mời` : 'chờ biết tên trưởng tổ (ô 1)' });
   // 2) trưởng tổ mời hết người còn thiếu (tối đa 8 người / tổ)
   const miss = (a.team || []).filter(n => norm(n) !== my && !mem.has(norm(n)));
   if (!miss.length) return out({ ok: true, skip: `tổ đủ ${mem.size} người` });

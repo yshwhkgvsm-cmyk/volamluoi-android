@@ -105,7 +105,7 @@
   // ---- Cài đặt ----
   const chips = (el, vals, cur, fn, lab = v => v) => { el.innerHTML = vals.map(v => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${lab(v)}</button>`).join(''); for (const b of el.querySelectorAll('button')) b.onclick = () => { fn(+b.dataset.v); render(true); }; };
   const bind = (sel, key, get = el => el.checked) => { $(sel).onchange = () => { eng.setCfg({ [key]: get($(sel)) }); render(true); }; };
-  bind('#cThe', 'the'); bind('#cTheK', 'theKhong', el => el.value);
+  bind('#cThe', 'the');
   bind('#cLap', 'lap'); bind('#cDk', 'dangKy'); bind('#cTao', 'taoNv'); bind('#cKnb', 'knb'); bind('#cHb', 'hb'); bind('#cUt', 'uyThac');
   bind('#cPhut', 'phut', el => +el.value); bind('#cVao', 'vaoGame', el => +el.value);
   bind('#cHe', 'he', el => el.value); bind('#cSex', 'sex', el => el.value); bind('#cTen', 'tenKieu', el => el.value); bind('#cTenTien', 'tenTien', el => el.value.trim());
@@ -260,7 +260,7 @@
     $('#cProxyInfo').innerHTML = `${good} proxy hợp lệ${badL.length ? ` · <span class="bad">${badL.length} dòng lỗi: ${E(badL[0].bad)}</span>` : ''}${good && S.accs.length ? ` · ${Math.ceil(S.accs.filter(a => !a.off).length / c.nhom)} nhóm / lượt` : ''}`;
     chips($('#cPhutQ'), [1, 2, 3, 5, 10, 15, 30, 60, 90, 120, 180], c.phut, v => eng.setCfg({ phut: v }), v => v + "'");
     for (const [s, k] of [['#cLap', 'lap'], ['#cDk', 'dangKy'], ['#cTao', 'taoNv'], ['#cKnb', 'knb'], ['#cHb', 'hb'], ['#cUt', 'uyThac'], ['#cThe', 'the']]) $(s).checked = !!c[k];
-    $('#cTheK').value = c.theKhong || 'giu'; $('#theBox').style.opacity = c.knb ? 1 : .45;
+    $('#theBox').style.opacity = c.knb ? 1 : .45;
     for (const [s, k] of [['#cPhut', 'phut'], ['#cVao', 'vaoGame'], ['#cHe', 'he'], ['#cSex', 'sex'], ['#cTen', 'tenKieu'], ['#cTenTien', 'tenTien']]) if (document.activeElement !== $(s)) $(s).value = c[k];
     $('#cTenTien').style.display = c.tenKieu === 'tien' ? '' : 'none';
     $('#cAwake').checked = !!localStorage.getItem('vll.awake');

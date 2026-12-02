@@ -34,7 +34,7 @@ with sync_playwright() as p:
     chk(pg.evaluate("CH.sk.find(s=>s.id==='k2').lv") == 12 and r.get('soiOnce') and r['soiOnce']['html'].get('~ky-nang'), 'ô chiêu không có tên → cộng vào chiêu chính + lưu Soi bảng Võ công: ' + ' | '.join(r['lines'])[:100])
     # Thẻ Giao Dịch: bật ô Tự mua trong Trợ Thủ
     r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0})
-    chk(pg.evaluate('CH.tgd') and r.get('skip') and 'Tự mua' in r['why'], 'Thẻ GD: Hệ thống → Trợ Thủ Kiếm Hiệp → bật "Tự mua Thẻ Giao Dịch"; thẻ chưa hiệu lực + giữ vạn → không đổi KNB: ' + r['why'][:90])
+    chk(pg.evaluate('CH.tgd') and not r.get('skip') and 'Tự mua' in ((r.get('the') or {}).get('why') or ''), '[1.8.5] Thẻ GD: Hệ thống → Trợ Thủ Kiếm Hiệp → bật "Tự mua Thẻ Giao Dịch", rồi vẫn đi đổi KNB: ' + str((r.get('the') or {}).get('why'))[:90])
     chk(pg.evaluate("document.querySelector('#win').classList.contains('hidden')"), 'đóng Trợ Thủ sau khi bật')
     r = cmd('doiKnb', {'the': True, 'theKhong': 'giu', 'theAt': 0}); chk(pg.evaluate('CH.tgd'), 'lần sau: ô đã bật sẵn → giữ nguyên (không bấm tắt)')
     # Soi tay khi đang mở bảng
