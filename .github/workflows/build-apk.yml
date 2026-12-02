@@ -3,6 +3,11 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+    inputs:
+      build_windows:
+        description: 'Build cả bản Windows'
+        type: boolean
+        default: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,6 +49,8 @@ jobs:
 
   # Bản Windows cho VPS: cùng bảng điều khiển (ui/) + phần chạy trong game (vll-game.js) với bản Android.
   windows:
+    # [1.8.3] chỉ build 4 bản Android khi đẩy mã; bản Windows chỉ build khi bấm tay (Actions › Build APK › Run workflow, tick build_windows)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5

@@ -8,7 +8,7 @@
   const DEF = () => ({ nhom: 4, phut: 30, dangKy: true, taoNv: true, he: 'hoa', sex: 'nu', tenKieu: 'user', tenTien: '', knb: true, hb: true, uyThac: true, lap: false, vaoGame: 5,
     ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
     phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
-    tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [], knChinh: true, knDs: {},
+    nghi: 10, tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [], knChinh: true, knDs: {},
     toDoi: false, thu: false, gui: { on: false, to: '', knb: true, giu: 0, pho: true, hkmp: true, bk: true, them: '' }, gs: { on: false, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 },
       ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
     cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca',
@@ -102,6 +102,13 @@
       // giữ riêng: 10 bản Soi bấm tay + 12 bản tự lưu mới nhất (bản tự lưu khi chạy không đẩy mất bản bấm tay)
       const tay = soiList.filter(x => /^bấm Soi/.test(x.why || '')).slice(0, 10), tu = soiList.filter(x => !/^bấm Soi/.test(x.why || '')).slice(0, 12);
       soiList = [...tay, ...tu].sort((a, b) => (b.at || 0) - (a.at || 0)); save('vll.soi', soiList); log(`${acc.user}: đã lưu bản Soi giao diện (${soi.why || ''}) — mở Nhật ký › Gửi bản Soi`); }
+    // [1.8.3] game chặn đăng ký trên 1 IP ("Thử đăng ký quá nhiều lần — thử lại sau 15 phút") → nhớ hạn chặn theo IP,
+    // các acc còn lại cần đăng ký trên IP đó tạm bỏ qua (không tính lỗi, không chạy lại ngay), IP khác (lượt proxy) vẫn đăng ký được
+    const dkKhoa = {}; let dkHang = Promise.resolve(); const ipKey = () => run.ip || run.proxy || 'IP máy';
+    const gio = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    const choErr = msg => Object.assign(new Error(msg), { cho: true });
+    const HE_TEN = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ' };
+    const nvTen = () => `hệ ${HE_TEN[cfg.he] || cfg.he} ${cfg.sex === 'nam' ? 'Nam' : 'Nữ'}`;
     const tenOf = (acc) => cfg.tenKieu === 'tien' && cfg.tenTien ? cfg.tenTien + String(accs.indexOf(acc) + 1) : acc.user;
     function creds(acc, x) {
       let pass = ''; try { pass = host.dec(acc.pass) || ''; } catch {}
@@ -119,9 +126,23 @@
       const chiDk = cfg.cheDo === 'dang-ky';
       const canNv = !!cfg.taoNv && acc.char !== 'ok';   // chỉ đăng ký nhưng có tick tạo nhân vật → phải tạo xong NV mới đóng ô
       if ((cfg.dangKy || chiDk) && acc.reg !== 'ok') {
-        set('đăng ký nhanh'); host.open(i, creds(acc, { dangKy: true, autoLogin: false }));
-        const e = await waitMsg(i, m => m[0] === 'vll:event' && m[1] && m[1].type === 'reg' && m[1], T('reg', 120000)); chk();
+        // [1.8.3] đăng ký LẦN LƯỢT từng acc trong nhóm (không gửi cùng lúc) → game vừa chặn là các acc sau dừng đăng ký ngay
+        set('chờ lượt đăng ký'); const truoc = dkHang; let xongLuot; dkHang = new Promise(r => { xongLuot = r; });
+        let e;
+        try {
+          await truoc; chk();
+          const kk = ipKey(); if ((dkKhoa[kk] || 0) > now()) throw choErr(`chờ đăng ký: game đang chặn đăng ký trên ${kk} tới ${gio(dkKhoa[kk])}`);
+          set('đăng ký nhanh'); host.open(i, creds(acc, { dangKy: true, autoLogin: false }));
+          e = await waitMsg(i, m => m[0] === 'vll:event' && m[1] && m[1].type === 'reg' && m[1], T('reg', 120000)); chk();
+        } finally { setT(xongLuot, T('dkCach', 1500)); }
+        const kk = ipKey();
         if (!e) throw new Error('đăng ký quá 2 phút');
+        if (!e.ok && /quá nhiều|thử lại sau/i.test(e.why || '')) {
+          const m = /(\d+)\s*phút/.exec(e.why), het = now() + (m ? +m[1] : 15) * 60e3 + 30e3, moi = !((dkKhoa[kk] || 0) > now());
+          dkKhoa[kk] = Math.max(dkKhoa[kk] || 0, het);
+          if (moi) log(`⛔ game chặn đăng ký trên ${kk} (đăng ký quá nhiều lần) → tạm bỏ đăng ký trên IP này tới ${gio(dkKhoa[kk])}; acc đã đăng ký vẫn chạy bình thường. Mẹo: đăng ký ít acc / 1 IP (Cài nhanh 3 acc / 1 IP)`);
+          throw choErr(`chờ đăng ký: game chặn đăng ký trên ${kk} tới ${gio(dkKhoa[kk])}`);
+        }
         if (!e.ok) throw new Error('đăng ký: ' + e.why);
         acc.reg = 'ok'; saveAccs(); log(`${acc.user}: ${e.exists ? 'tài khoản đã có sẵn' : 'đăng ký nhanh xong'}${chiDk && !cfg.dkUyThac && !canNv ? '' : canNv ? ' → đăng nhập, tạo nhân vật' : ' → đăng nhập'}`);
         if (chiDk && !cfg.dkUyThac && !canNv) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký
@@ -135,6 +156,7 @@
       if (inGame && inGame.fail) throw new Error('tạo nhân vật: ' + inGame.fail.why);
       if (!inGame) throw new Error(`quá ${cfg.vaoGame} phút chưa vào game (${s.screen || s.phase || '?'})`);
       if (acc.char !== 'ok') { acc.char = 'ok'; saveAccs(); if (canNv) log(`${acc.user}: ✅ đã tạo nhân vật, vào game`); }
+      if (acc.reg !== 'ok') { acc.reg = 'ok'; saveAccs(); }   // [1.8.3] vào được game = tài khoản đã có (acc nhập với dấu "chưa đăng ký")
       if (cfg.toDoi) { const t = await vCmd(i, 'tenNv', {}, T('tenNv', 8000)); if (t && t.ten && slots[i]) slots[i].ten = t.ten; }   // [1.8.2] đọc tên nhân vật ngay → các ô khác biết trưởng tổ / người cùng nhóm sớm
       if (chiDk && !cfg.dkUyThac) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký + tạo NV: xong là đóng
       host.send(i, 'lab:auto:cfg', [AUTO()]);
@@ -195,14 +217,24 @@
       if (cfg.ip && isXen() && !proxyList().length) { log('❌ chế độ IP máy ↔ proxy: chưa dán proxy cố định'); run.on = false; emit(); return; }
       if (cfg.ip && !ipList().length) { log(isVpn() ? '❌ bật Đổi IP (OpenVPN) nhưng chưa tick VPN nào' : '❌ bật Đổi IP nhưng danh sách proxy trống'); run.on = false; emit(); return; }
       const chiDk = cfg.cheDo === 'dang-ky';
-      log(`▶ bắt đầu${chiDk ? ' — CHỈ ĐĂNG KÝ NHANH' + (cfg.dkUyThac ? ' + ủy thác ngay' : '') : ''}: nhóm ${cfg.nhom} acc${cfg.ip ? (isVpn() ? ` · đổi ${cfg.ipMode === 'gate' ? 'VPN Gate (' + gateCc().join(',') + ')' : 'OpenVPN'} ${cfg.vpnStart ? 'ngay khi bắt đầu, ' : ''}mỗi ${cfg.vpnN} acc (${ipList().length} VPN)` : ` / 1 IP (${proxyList().length} proxy)`) : ''}, chạy ${cfg.phut} phút/nhóm${cfg.dangKy ? ', đăng ký nhanh' : ''}${cfg.taoNv ? ', tạo nhân vật hệ Hỏa Nữ' : ''}${cfg.uyThac ? ', ủy thác cuối nhóm' : ''}`);
+      log(`▶ bắt đầu${chiDk ? ' — CHỈ ĐĂNG KÝ NHANH' + (cfg.dkUyThac ? ' + ủy thác ngay' : '') : ''}: nhóm ${cfg.nhom} acc${cfg.ip ? (isVpn() ? ` · đổi ${cfg.ipMode === 'gate' ? 'VPN Gate (' + gateCc().join(',') + ')' : 'OpenVPN'} ${cfg.vpnStart ? 'ngay khi bắt đầu, ' : ''}mỗi ${cfg.vpnN} acc (${ipList().length} VPN)` : ` / 1 IP (${proxyList().length} proxy)`) : ''}, chạy ${cfg.phut} phút/nhóm${cfg.dangKy ? ', đăng ký nhanh' : ''}${cfg.taoNv ? ', tạo nhân vật ' + nvTen() : ''}${cfg.uyThac ? ', ủy thác cuối nhóm' : ''}`);
       try {
         do {
           run.round++;
           const today = vnDay(now());
           const loc = chiDk ? 'chua' : (cfg.locAcc || 'tatca');
           const list = accs.filter(a => !a.off && (cfg.lap ? true : cyc.done[a.id] !== today) && (loc === 'chua' ? a.reg !== 'ok' || (chiDk && cfg.taoNv && a.char !== 'ok') : loc === 'da' ? a.reg === 'ok' : true));
-          if (!list.length) { log(loc === 'chua' ? (chiDk && cfg.taoNv ? 'không còn acc chưa đăng ký / chưa có nhân vật' : 'không còn acc chưa đăng ký') : 'không còn acc nào cần chạy hôm nay'); break; }
+          if (!list.length) {
+            if (loc === 'chua') { log(chiDk && cfg.taoNv ? 'không còn acc chưa đăng ký / chưa có nhân vật' : 'không còn acc chưa đăng ký'); break; }
+            // [1.8.3] nói rõ vì sao không có acc nào chạy
+            const bat = accs.filter(a => !a.off), chuaDk = bat.filter(a => a.reg !== 'ok'), xong = bat.filter(a => cyc.done[a.id] === today);
+            const vd = L => L.slice(0, 3).map(a => a.user).join(', ') + (L.length > 3 ? '…' : '');
+            if (!bat.length) log('❌ không có acc nào đang bật (tab Tài khoản: bỏ tắt acc)');
+            else if (loc === 'da' && chuaDk.length && (cfg.lap || chuaDk.some(a => cyc.done[a.id] !== today))) log(`❌ "Chạy acc: Chỉ acc đã đăng ký" nhưng ${chuaDk.length} acc còn dấu CHƯA đăng ký (${vd(chuaDk)}) → không acc nào chạy. Nếu acc đã có trong game: chọn "Chạy acc: Tất cả" (vào được game app tự đánh dấu đã đăng ký); nếu chưa có: bật "Đăng ký nhanh acc chưa có" (game chỉ cho đăng ký vài acc / 1 IP mỗi 15 phút)`);
+            else if (xong.length) log(`không còn acc nào cần chạy hôm nay (${xong.length} acc đã chạy xong hôm nay — muốn chạy lại: tick "Hết danh sách thì chạy lại từ nhóm đầu" hoặc tab Tài khoản › Làm lại hôm nay)`);
+            else log('không còn acc nào cần chạy hôm nay');
+            break;
+          }
           const N = Math.max(3, Math.min(8, cfg.nhom | 0));
           const perIp = isVpn() ? Math.max(1, cfg.vpnN | 0) : N, ipStart = isVpn() ? cfg.vpnStart !== false : true;
           run.batches = Math.ceil(list.length / N);
@@ -230,7 +262,7 @@
             const ctx = { deadline: run.deadline }, loi = [];
             await Promise.all(batch.map((a, i) => flow(i, a, ctx).catch(async e => {
               const msg = String(e && e.message || e).slice(0, 200);
-              if (!stopped()) { loi.push(a); cyc.pending[a.id] = msg; saveCyc(); log(`${a.user}: ❌ ${msg}`); if (slots[i]) { slots[i].st = 'lỗi'; slots[i].msg = msg; } }
+              if (!stopped()) { if (!(e && e.cho)) loi.push(a); cyc.pending[a.id] = msg; saveCyc(); log(`${a.user}: ${e && e.cho ? '⏸' : '❌'} ${msg}`); if (slots[i]) { slots[i].st = e && e.cho ? 'chờ' : 'lỗi'; slots[i].msg = msg; } }
               try { host.send(i, 'login:disable', []); if (slots[i] && slots[i].phase === 'ingame') { host.send(i, 'ui:cmd', ['logout!']); await sleep(T('close', 1500)); } } catch {}
               host.close(i); emit();
             })));
@@ -238,6 +270,8 @@
             return loi;
           };
           let since = 0;
+          // [1.8.3] nghỉ giữa 2 nhóm (mặc định 10 giây) — mọi ô đã đóng hẳn rồi mới đổi IP / mở nhóm sau
+          const nghi = async (giay) => { const g = Math.max(0, Math.min(600, giay != null ? giay : cfg.nghi != null ? cfg.nghi | 0 : 10)); if (!g) return; run.nghiDen = now() + g * 1000; emit(); for (const den = now() + T('gap', g * 1000); now() < den && !stopped();) await sleep(Math.min(500, den - now())); run.nghiDen = 0; emit(); };
           // [LuoiSpeed] xen kẽ: lượt chẵn = IP máy, lượt lẻ = proxy cố định (dòng đầu danh sách). Proxy lỗi → theo "Khi proxy lỗi".
           const xenSet = async (lyDo) => {
             const k = run.ipSw | 0; run.ipSw = k + 1; const P = proxyList()[0];
@@ -255,11 +289,11 @@
               if (!await xenSet(`lượt ${b}/${run.batches}`)) break;
               const loi = await chayNhom(batch, `nhóm ${b}/${run.batches} · ${run.proxy} · ${batch.length} acc`);
               if (loi.length && cfg.ipLoi !== false && !stopped()) {
-                log(`${loi.map(a => a.user).join(', ')}: thử lại sau 5 giây`); await sleep(T('retry', 5000));
+                log(`${loi.map(a => a.user).join(', ')}: thử lại sau ${Math.max(5, cfg.nghi | 0)} giây`); await nghi(Math.max(5, cfg.nghi | 0));
                 if (stopped() || !await xenSet('chạy lại acc lỗi')) break;
                 await chayNhom(loi, `chạy lại ${loi.length} acc lỗi · ${run.proxy}`);
               }
-              if (!stopped()) await sleep(T('gap', 2000));
+              if (!stopped() && pos < list.length) await nghi();
             }
           }
           for (let b = 0; b < run.batches && !stopped() && !(cfg.ip && isXen()); b++) {   // các kiểu đổi IP khác (như cũ)
@@ -268,10 +302,11 @@
             const loi = await chayNhom(batch, `nhóm ${b + 1}/${run.batches}`); since += batch.length;
             if (cfg.ip && cfg.ipLoi !== false && loi.length && !stopped()) {   // gặp lỗi → đổi IP ngay rồi chạy lại các acc lỗi
               if (!await doiIp(`gặp lỗi ở ${loi.map(a => a.user).join(', ')}`)) break;
-              if (!stopped()) { await sleep(T('gap', 2000)); await chayNhom(loi, `chạy lại ${loi.length} acc lỗi`); since = loi.length; }
+              if (!stopped()) { await nghi(); await chayNhom(loi, `chạy lại ${loi.length} acc lỗi`); since = loi.length; }
             }
-            if (!stopped()) await sleep(T('gap', 2000));
+            if (!stopped() && b + 1 < run.batches) await nghi();
           }
+          if (cfg.lap && !stopped()) await nghi();
         } while (cfg.lap && !stopped());
       } finally {
         for (let i = 0; i < 8; i++) { try { host.close(i); } catch {} slots[i] = null; }

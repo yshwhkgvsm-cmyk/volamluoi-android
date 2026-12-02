@@ -131,7 +131,8 @@ with sync_playwright() as p:
     calls = pg.evaluate('__calls')
     chk(['keepAlive', True] in calls, 'bấm Chạy → bật dịch vụ nền')
     opens = [c for c in calls if c[0] == 'open']
-    chk(len(opens) == 6 and all(c[2]['android']['dangKy'] for c in opens), 'mở 6 ô cùng lúc, đăng ký nhanh trước')
+    sts = pg.evaluate("__vllEngine.state().slots.filter(Boolean).map(x => x.st)")
+    chk(len(opens) == 1 and opens[0][2]['android']['dangKy'] and len(sts) == 6 and sts.count('chờ lượt đăng ký') == 5, f'[1.8.3] nhóm 6 ô: đăng ký nhanh LẦN LƯỢT (1 ô gửi đăng ký, 5 ô chờ lượt): {sts}')
     pg.wait_for_timeout(2500)
     chk(pg.locator('.slot[data-i]').count() == 6 and 'đang chơi' in pg.inner_text('#slots'), 'các ô hiện "đang chơi" sau khi vào game + nhận quà')
     pg.screenshot(path=str(T / 'shot-run.png'), full_page=True)

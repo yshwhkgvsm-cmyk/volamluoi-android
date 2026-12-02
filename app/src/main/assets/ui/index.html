@@ -75,7 +75,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <div class="chips" id="cPhutQ"></div>
     <p class="mu">Mỗi nhóm: mở ô → đăng nhập → nhận quà → chơi tới hết thời gian → ủy thác → đóng → nhóm kế.</p>
     <div class="row"><label><input type="checkbox" id="cLap"> Hết danh sách thì chạy lại từ nhóm đầu</label></div>
-    <div class="row">Chờ vào game tối đa <input type="number" id="cVao" min="1" max="30"> phút / acc</div></div>
+    <div class="row">Chờ vào game tối đa <input type="number" id="cVao" min="1" max="30"> phút / acc</div>
+    <div class="row">Nghỉ giữa 2 nhóm <input type="number" data-k="nghi" min="0" max="600"> giây <span class="mu">(mặc định 10 — nhóm trước đóng hẳn rồi mới đổi IP / mở nhóm sau)</span></div></div>
   <div class="card"><h2>🌐 Đổi IP (proxy / OpenVPN)</h2>
     <div class="row"><label><input type="checkbox" id="cIp"> <b>Bật đổi IP</b></label> Kiểu <select id="cIpMode"><option value="proxy">Proxy</option><option value="vpn">OpenVPN (tệp .ovpn của bạn)</option><option value="gate">VPN Gate (tự lấy máy chủ miễn phí)</option><option value="xen">IP máy ↔ 1 proxy cố định (xen kẽ mỗi nhóm)</option></select></div>
     <p class="mu" id="xenTip" style="display:none">Nhóm 1 chạy bằng IP máy → nhóm 2 qua proxy (dòng đầu danh sách) → nhóm 3 IP máy… để tránh kẹt acc. Acc lỗi thử lại 1 lần sau 5 giây bằng mạng còn lại. Chạy xong trả máy về IP máy.</p>
@@ -105,7 +106,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <div class="mu" id="cProxyInfo"></div>
     <div class="row">Proxy lỗi hết thì <select id="cIpHet"><option value="dung">dừng chạy</option><option value="that">chạy bằng IP thật</option></select></div>
     <div class="row"><button class="b" id="cProxyTest">Kiểm tra proxy</button></div><div id="cProxyRes" class="mu"></div>
-    <p class="mu">SOCKS5 có mật khẩu WebView không hỗ trợ → dùng proxy HTTP.</p></div></div>
+    <p class="mu">SOCKS5 có user:pass dùng được (app tự mở cổng nội bộ). Kiểm tra proxy báo IP xanh là ô game cũng đi đúng đường đó.</p></div></div>
   <div class="card"><h2>Tài khoản mới</h2>
     <div class="row"><label><input type="checkbox" id="cDk"> Đăng ký nhanh acc chưa có</label></div>
     <div class="row"><label><input type="checkbox" id="cTao"> Tạo nhân vật khi acc chưa có</label></div>

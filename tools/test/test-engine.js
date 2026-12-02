@@ -16,7 +16,7 @@ function fakeHost(behave) {
   function boot(i, c) {
     H.live[i] = c; H.maxOpen = Math.max(H.maxOpen, Object.keys(H.live).length);
     const b = behave(c.user) || {};
-    if (c.android.dangKy) { reply(i, ['vll:event', b.regFail ? { type: 'reg', ok: false, why: 'không thấy nút Đăng Ký', soi: { why: 'x', items: [] } } : { type: 'reg', ok: true }]); return; }
+    if (c.android.dangKy) { reply(i, ['vll:event', b.regFail ? { type: 'reg', ok: false, why: b.regWhy || 'không thấy nút Đăng Ký', soi: { why: 'x', items: [] } } : { type: 'reg', ok: true }]); return; }
     if (b.noLogin) { reply(i, ['bot:phase', 'login']); return; }
     if (c.android.taoNv && b.charFail) { reply(i, ['vll:event', { type: 'char', ok: false, why: 'không thấy nút chọn hệ Hỏa' }]); return; }
     reply(i, ['bot:phase', 'ingame']);
@@ -213,7 +213,7 @@ function fakeHost(behave) {
     const S2 = E2.state(), id2 = S2.accs.find(a => a.user === 'ls2').id;
     ok(!S2.cyc.done[id2] && /không ủy thác/.test(S2.cyc.pending[id2] || ''), 'Thẻ GD chưa hiệu lực → không đổi KNB → không ủy thác ls2: ' + (S2.cyc.pending[id2] || ''));
     ok(!H2.sent.some(x => x[0] === 'ls2' && x[1] === 'ui:cmd' && x[2][0] === 'delegate'), 'ls2 không bị ủy thác');
-    ok(/ls2: thử lại sau 5 giây/.test(S2.logs.join('\n')) && net.slice(0, 2).join() === 'máy,proxy', 'acc lỗi thử lại 1 lần sau 5 giây, đổi sang proxy: ' + net.slice(0, 4).join(','));
+    ok(/ls2: thử lại sau 10 giây/.test(S2.logs.join('\n')) && net.slice(0, 2).join() === 'máy,proxy', '[1.8.3] acc lỗi thử lại 1 lần sau 10 giây (nghỉ giữa 2 nhóm), đổi sang proxy: ' + net.slice(0, 4).join(','));
     E2.setCfg({ proxyEnc: '' }); E2.start(); ok(!E2.state().run.on && /chưa dán proxy cố định/.test(E2.state().logs.join('\n')), 'chưa dán proxy → không chạy, báo rõ');
     // kỹ năng theo phái + đường: chỉ gửi đường đang chọn
     E2.setCfg({ ip: false, knOn: true, knPhai: { shaolin: { duong: 'Côn', routes: { 'Côn': [{ ten: 'Thiếu Lâm Côn Pháp', max: 20 }], 'Quyền': [{ ten: 'Thiếu Lâm Quyền Pháp', max: 20 }] } }, emei: { duong: 'Kiếm', routes: { 'Kiếm': [] } } } });
@@ -236,7 +236,36 @@ function fakeHost(behave) {
       const sizes = []; let cur = null; for (const [u, n] of opens) { if (!cur || cur.n !== n) { cur = { n, c: 0 }; sizes.push(cur); } cur.c++; }
       ok(sizes.map(x => x.n + x.c).join(',') === 'máy8,proxy4,máy8,proxy4', 'nhóm IP máy 8 acc, nhóm proxy chỉ 4 acc: ' + sizes.map(x => x.n + x.c).join(','));
       ok(Object.keys(E2.state().cyc.done).length === 24, 'vẫn chạy hết 24 acc');
+      // [1.8.3] nghỉ 10 giây giữa 2 nhóm: ô nhóm trước đóng hết rồi ≥ 10 giây mới mở nhóm sau
+      const ev = []; const oo = H2.open, oc = H2.close; H2.open = (i, c) => { ev.push(['o', clock, c.user]); oo(i, c); }; H2.close = i => { ev.push(['c', clock]); oc(i); };
+      E2.setCfg({ nhomPx: 0 }); E2.resetToday(); E2.start(); while (E2.state().run.on) await sleep(1000);
+      const firstOpen = u => (ev.find(x => x[0] === 'o' && x[2] === u) || [])[1], lastCloseBefore = t => Math.max(...ev.filter(x => x[0] === 'c' && x[1] <= t).map(x => x[1]));
+      const g1 = firstOpen('ls9') - lastCloseBefore(firstOpen('ls9')), g2 = firstOpen('ls17') - lastCloseBefore(firstOpen('ls17'));
+      ok(g1 >= 10000 && g2 >= 10000, `nghỉ giữa 2 nhóm ≥ 10 giây (${g1 / 1000}s, ${g2 / 1000}s)`);
+      ok(/tạo nhân vật|bắt đầu/.test(E2.state().logs.join('\n')), 'có nhật ký bắt đầu');
+      H2.open = oo; H2.close = oc;
     }
+  }
+  // ---- [1.8.3] log Hệ / Giới tính đúng cài đặt; "Chỉ acc đã đăng ký" mà acc còn dấu chưa đăng ký → báo rõ; game chặn đăng ký trên IP → tạm bỏ đăng ký, acc khác vẫn chạy ----
+  {
+    const st3 = mem(), beh3 = {}, H3 = fakeHost(u => beh3[u]);
+    const E3 = createEngine({ host: H3, store: st3, now: () => clock, sleep: eSleep, setTimeout: fSet, clearTimeout: fClr, times: { tick: 60000, gap: 10 } }); H3.eng = E3;
+    E3.addBulk('kh', 1, 4, 'ENC', true);
+    E3.setCfg({ nhom: 4, phut: 1, he: 'kim', sex: 'nam', taoNv: true, dangKy: false, locAcc: 'da', lap: true });
+    E3.start(); while (E3.state().run.on) await sleep(1000);
+    let L = E3.state().logs.join('\n');
+    ok(/tạo nhân vật hệ Kim Nam/.test(L) && !/Hỏa Nữ/.test(L), 'nhật ký ghi đúng "hệ Kim Nam" (không còn báo nhầm Hỏa Nữ)');
+    ok(/Chỉ acc đã đăng ký" nhưng 4 acc còn dấu CHƯA đăng ký/.test(L), 'không acc nào chạy → nói rõ lý do (acc còn dấu chưa đăng ký)');
+    // đăng ký nhanh: game chặn từ acc thứ 2 → acc 3, 4 không đăng ký nữa (chờ), không chạy lại ngay; acc đã có chạy bình thường
+    const regN = []; const oOpen3 = H3.open; H3.open = (i, c) => { if (c.android && c.android.dangKy) regN.push(c.user); oOpen3(i, c); };
+    for (const u of ['kh2', 'kh3', 'kh4']) beh3[u] = { regFail: true, regWhy: 'game báo: Thử đăng ký quá nhiều lần — thử lại sau 15 phút' };
+    E3.addBulk('cu', 1, 2, 'ENC', false);
+    E3.setCfg({ locAcc: 'tatca', dangKy: true, lap: false, ip: false }); E3.resetToday(); E3.start(); while (E3.state().run.on) await sleep(1000);
+    L = E3.state().logs.join('\n'); const S3 = E3.state(), dn = u => !!S3.cyc.done[S3.accs.find(a => a.user === u).id];
+    ok(/⛔ game chặn đăng ký trên/.test(L) && (L.match(/⛔/g) || []).length === 1, 'game chặn đăng ký → báo 1 lần, nêu giờ mở lại');
+    ok(regN.join() === 'kh1,kh2' && dn('kh1') && dn('cu1') && dn('cu2'), `acc đã đăng ký + acc đăng ký được vẫn chạy xong (đã gửi đăng ký ${regN.length} lần: ${regN.join(',')})`);
+    ok(!/kh[234][^\n]*thử lại sau/.test(L), 'acc chờ đăng ký không bị chạy lại ngay');
+    ok(/⏸ chờ đăng ký/.test(L) && !S3.accs.filter(a => /^kh[234]$/.test(a.user)).some(a => S3.cyc.done[a.id]), 'acc bị chặn đăng ký: ⏸ chờ, chưa tính xong (lượt sau / IP khác đăng ký tiếp)');
   }
   console.log(`\n${pass}/${pass + fail} đạt`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

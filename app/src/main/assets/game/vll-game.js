@@ -3630,7 +3630,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       try {
         if (vis($('#cnew'))) {
           soiOnce('màn tạo nhân vật');
-          const r = await taoNv(A); done++; ev('char', r); log(`tạo nhân vật: ${r.ok ? `xong "${r.ten}" (${A.he === 'hoa' ? 'hệ Hỏa' : A.he}, ${A.sex === 'nam' ? 'Nam' : 'Nữ'})` : r.why}`);
+          const r = await taoNv(A); done++; ev('char', r); log(`tạo nhân vật: ${r.ok ? `xong "${r.ten}" (hệ ${({ kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ' })[A.he] || A.he}, ${A.sex === 'nam' ? 'Nam' : 'Nữ'})` : r.why}`);
         } else if (cselEmpty() || legacyEmpty()) {
           soiOnce('màn chọn nhân vật trống');
           if (mo < 3) { mo++; const r = await moManTao(); if (r !== true) { log(r || 'không mở được màn tạo nhân vật'); if (mo >= 3) ev('char', { ok: false, why: r || 'không mở được màn tạo nhân vật', soi: soi('chọn nhân vật: không mở được màn tạo') }); } }

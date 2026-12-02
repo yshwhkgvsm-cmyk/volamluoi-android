@@ -62,7 +62,7 @@
     $('#go').classList.toggle('p', !S.run.on);
     const today = S.today, done = S.accs.filter(a => S.cyc.done[a.id] === today).length, active = S.accs.filter(a => !a.off).length;
     $('#sNhom').textContent = S.run.on ? `${S.run.batch}/${S.run.batches}` : '–';
-    $('#sCon').textContent = S.run.on ? fmt(S.run.deadline - Date.now()) : '–';
+    $('#sCon').textContent = S.run.on ? (S.run.nghiDen > Date.now() ? `nghỉ ${Math.ceil((S.run.nghiDen - Date.now()) / 1000)}s` : fmt(S.run.deadline - Date.now())) : '–';
     $('#sXong').textContent = `${done}/${active}`;
     $('#sum').textContent = (S.run.on ? `vòng ${S.run.round} · nhóm ${S.cfg.nhom} acc · ${S.cfg.phut} phút/nhóm` : `${active} acc · nhóm ${S.cfg.nhom} · ${S.cfg.phut} phút/nhóm`) + (S.cfg.ip ? (S.cfg.ipMode === 'vpn' ? ` · OpenVPN mỗi ${S.cfg.vpnN} acc` : ' · đổi IP mỗi nhóm') : '') + (S.cfg.cheDo === 'dang-ky' ? ' · CHỈ ĐĂNG KÝ' + (S.cfg.dkUyThac ? ' + ủy thác' : '') : S.cfg.locAcc === 'chua' ? ' · acc chưa ĐK' : S.cfg.locAcc === 'da' ? ' · acc đã ĐK' : '');
     $('#ipNow').innerHTML = S.run.on && S.cfg.ip ? `🌐 IP nhóm này: <b>${E(S.run.ip || '…')}</b> <span class="mu">(${E(S.run.proxy || '')})</span>` : '';
