@@ -45,7 +45,22 @@ with sync_playwright() as p:
     r = cmd('phatTrien', {'kn': {'on': True, 'list': [{'ten': 'Hàng Long Bất Vũ', 'max': 0}, {'ten': 'La Hán Trận', 'max': 2}, {'ten': 'Bất Động Minh Vương', 'max': 1}]}}); sk = pg.evaluate('CH.sk')
     chk(sk.get('14') == 20 and sk.get('16') == 2 and sk.get('15') == 1 and pg.evaluate('CH.skPts') == 1, 'Luôn max → Hàng Long 20, Tới cấp 2 → La Hán Trận 2, Tới cấp 1 → Bất Động 1, giữ 1 điểm: ' + ' | '.join(r['lines']))
     q = cmd('quetKn', {}); hl = [x for x in q.get('list', []) if x['ten'] == 'Hàng Long Bất Vũ']
-    chk(q.get('ok') and hl and hl[0]['lv'] == 10 and hl[0]['danh'] is True and q.get('fac') == 'shaolin', 'Quét kỹ năng trả cấp cột + chiêu đánh / hỗ trợ + phái: ' + str(hl[:1]))
+    chk(q.get('ok') and hl and hl[0]['lv'] == 1 and hl[0]['danh'] is True and q.get('fac') == 'shaolin', 'Quét kỹ năng trả cấp cột (Nhập môn = 1) + chiêu đánh / hỗ trợ + phái: ' + str(hl[:1]))
+    # 4c) [1.8.4] 3 đường Thiếu Lâm ở 3 thẻ: đặt đường "Côn" → cộng chiêu thẻ Côn Pháp (không cộng nhầm đường Quyền); nút + mở hộp số điểm
+    pg, errs, cmd = page("CH.lvl=19; CH.sk={}; CH.skPts=6; CH.main=0")
+    r = cmd('phatTrien', {'kn': {'on': True, 'list': [], 'duong': {'shaolin': 'Côn'}}}); sk = pg.evaluate('CH.sk')
+    chk(sk.get('2001') == 6 and not sk.get('14') and not sk.get('2002') and pg.evaluate('CH.cong') == 1, 'đường "Côn" → 6 điểm vào chiêu đánh thẻ Côn Pháp, 1 lần bấm Cộng (hộp số điểm): ' + ' | '.join(r['lines']))
+    pg, errs, cmd = page("CH.lvl=19; CH.sk={}; CH.skPts=6; CH.main=0")
+    r = cmd('phatTrien', {'kn': {'on': True, 'list': [], 'duong': {'shaolin': 'Đao Pháp'}}}); sk = pg.evaluate('CH.sk')
+    chk(sk.get('2002') == 6 and not sk.get('14') and not sk.get('2001'), 'đường "Đao Pháp" → thẻ Đao: ' + ' | '.join(r['lines']))
+    pg, errs, cmd = page("CH.lvl=19; CH.sk={2001:3}; CH.skPts=2; CH.main=0")
+    r = cmd('phatTrien', {'kn': {'on': True, 'list': []}}); sk = pg.evaluate('CH.sk')
+    chk(sk.get('2001') == 5 and not sk.get('14'), 'chưa đặt đường → theo thẻ đã có chiêu đánh (Côn), không chuyển sang Quyền: ' + ' | '.join(r['lines']))
+    pg, errs, cmd = page("CH.lvl=19; CH.sk={}; CH.skPts=5; CH.main=0")
+    r = cmd('phatTrien', {'kn': {'on': True, 'list': [{'ten': 'Đao Nhập Môn', 'max': 3}, {'ten': 'Thiếu Lâm Đao Pháp', 'max': 0}]}}); sk = pg.evaluate('CH.sk')
+    chk(sk.get('2002') == 3 and sk.get('6') == 2 and not sk.get('14'), 'danh sách chiêu ở thẻ Đao → tự mở thẻ Đao, "Tới cấp 3" rồi chiêu 2: ' + ' | '.join(r['lines']))
+    q = cmd('quetKn', {}); ds = {x['ten']: x.get('duong') for x in q.get('list', [])}
+    chk(len(ds) == len([1 for _ in range(14)]) and ds.get('Côn Nhập Môn') == 'Côn Pháp' and ds.get('Kim Cang Phục Ma') == 'Thông dụng khác', f'Quét kỹ năng đọc đủ 4 thẻ ({len(ds)} chiêu), ghi đường của từng chiêu')
     # 5) tổ đội: ô thành viên — bỏ tick "Tự động từ chối", không từ chối khi chưa biết tên trưởng tổ, đồng ý khi đúng trưởng tổ
     pg, errs, cmd = page("CH.name='kimhung2'; CH.autoNo=true")
     pg.evaluate("moiToi('kimhung1')"); r = cmd('toDoi', {'team': ['kimhung2'], 'leader': ''})

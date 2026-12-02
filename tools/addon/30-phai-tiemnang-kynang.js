@@ -11,6 +11,7 @@ const $ = s => document.querySelector(s), $$ = (s, r) => [...(r || document).que
 const vis = el => { if (!el || !el.isConnected) return false; for (let e = el; e && e !== document.documentElement; e = e.parentElement) { if (e.hidden || (e.classList && e.classList.contains('hidden'))) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || (e === el && cs.visibility === 'hidden')) return false; } return true; };
 const txt = el => String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
 const norm = s => String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+const khongDau = s => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');   // [1.8.4] so tên thẻ / cột không dấu
 const log = m => ipcRenderer.send('lab:auto:log', '[Phát triển] ' + m);
 const modalOpen = () => { const m = $('#modal'); return !!m && !m.classList.contains('hidden'); };
 const toastTxt = () => txt($('#toast'));
@@ -133,12 +134,48 @@ const routeOf = id => { const k = skInfo(id) || {}; for (const f of ['weapon', '
 function skGrid() {
   const cur = curLvl();
   if (!$('#t-skill .u2kc')) return $$('#t-skill .u2k[data-id]').map((e, col) => ({ id: e.dataset.id, lv: 0, col, lock: e.classList.contains('lock'), main: e.classList.contains('main') }));   // bảng không chia cột cấp
-  return $$('#t-skill .u2kc').map(c => { const m = /(\d+)/.exec(txt(c.querySelector('.u2kh'))), lv = m ? +m[1] : 0;
+  // [1.8.4] cột "Nhập môn" (không ghi số) = cấp 1, "Trấn Phái" ≈ cấp 55 (giữa Lv50 và Lv60); ô khóa nhìn theo class lock
+  return $$('#t-skill .u2kc').map(c => { const h = khongDau(txt(c.querySelector('.u2kh'))), m = /(\d+)/.exec(h), lv = m ? +m[1] : /nhap mon/.test(h) ? 1 : /tran phai/.test(h) ? 55 : 0;
     return $$('.u2k[data-id]', c).map((e, col) => ({ id: e.dataset.id, lv, col, lock: e.classList.contains('lock') || (lv > 0 && cur > 0 && lv > cur), main: e.classList.contains('main') })); }).flat();
 }
+// ---------- [1.8.4] bảng Võ công thật có 4 thẻ: Quyền Pháp / Côn Pháp / Đao Pháp / Thông dụng khác (#t-skill .u2tabs [data-tab]) — mỗi thẻ 1 lưới chiêu riêng.
+// Bản trước chỉ đọc thẻ đang mở (luôn là thẻ 1 = Quyền) → acc đường nào cũng bị cộng chiêu đường Quyền. Giờ đọc đủ các thẻ, cộng chiêu nào thì mở đúng thẻ đó.
+const skTabs = () => $$('#t-skill .u2tabs [data-tab]');
+const tabOn = () => { const t = skTabs().find(b => b.classList.contains('on')); return t ? t.dataset.tab : null; };
+async function gotoTab(tab) { if (tab == null) return; if (!vis($('#t-skill'))) await openTab('#t-skill', 'kn', 'skill'); const b = skTabs().find(x => x.dataset.tab === String(tab)); if (b && !b.classList.contains('on')) { b.click(); await waitFor(() => tabOn() === String(tab), 1500); await sleep(250); } }
+// id → { tab, nhan (tên thẻ), lv, col, lock, main } cho mọi thẻ
+async function skMap() {
+  const out = new Map(), tabs = skTabs();
+  if (!tabs.length) { for (const c of skGrid()) out.set(c.id, { ...c, tab: null, nhan: '' }); return out; }
+  const t0 = tabOn();
+  for (const b of tabs) { await gotoTab(b.dataset.tab); for (const c of skGrid()) if (!out.has(c.id)) out.set(c.id, { ...c, tab: b.dataset.tab, nhan: txt(b) }); }
+  if (t0 != null) await gotoTab(t0);
+  return out;
+}
+// nút + của game mở hộp chọn số điểm (+1 / +5 / Tối đa (+N) / ô số / Cộng [data-x="1"]) → đặt số rồi bấm Cộng
+async function hopCong(muon) {
+  const ok = await waitFor(() => $$('[data-x="1"]').filter(vis).find(b => /cộng/i.test(txt(b))), 900); if (!ok) return null;
+  let box = ok.parentElement; for (let k = 0; k < 4 && box && !box.querySelector('input[type="number"]'); k++) box = box.parentElement;
+  const inp = box && box.querySelector('input[type="number"]'), toiDa = box && $$('[data-n]', box).find(b => /tối đa/i.test(txt(b)));
+  const cap = toiDa ? +toiDa.dataset.n || 0 : 0, n = Math.max(1, Math.min(muon, cap || muon));
+  if (inp) setVal(inp, String(n)); else if (toiDa && n >= cap) toiDa.click();
+  await sleep(150); ok.click(); return n;
+}
 const plusFor = id => { const b = $(`#t-skill .plus[data-id="${id}"]`); if (b && vis(b)) return b; const cell = $(`#t-skill .u2k[data-id="${id}"]`); return cell ? $$('*', cell).filter(vis).find(isPlus) || null : null; };
-function autoPlan() {
-  const S = G('S') || {}, lvOf = id => (S.sk || {})[id] | 0, all = skGrid(), cells = all.filter(c => !c.lock);
+function autoPlan(M, duong) {
+  const S = G('S') || {}, lvOf = id => (S.sk || {})[id] | 0;
+  let all = M ? [...M.values()] : skGrid();
+  // chọn ĐƯỜNG (thẻ): tên đường đặt trong app khớp tên thẻ (vd "Côn" ↔ "Côn Pháp") → thẻ có chiêu đánh đã học → thẻ đầu. Thẻ "Thông dụng khác" luôn được dùng.
+  const tabs = [...new Set(all.map(c => c.tab).filter(t => t != null))];
+  if (tabs.length > 1) {
+    const nhanOf = t => khongDau((all.find(c => c.tab === t) || {}).nhan || ''), chung = t => /thong dung|chung|khac/.test(nhanOf(t));
+    const dk = khongDau(duong || '').replace(/\b(phap|duong)\b/g, '').trim();
+    const theoTen = dk && tabs.find(t => !chung(t) && nhanOf(t).includes(dk));
+    const daHoc = tabs.find(t => !chung(t) && all.some(c => c.tab === t && isAtk(c.id) === true && lvOf(c.id) > 0));
+    const chon = theoTen || daHoc || tabs.find(t => !chung(t)) || tabs[0];
+    all = all.filter(c => c.tab === chon || chung(c.tab));
+  }
+  const cells = all.filter(c => !c.lock);
   if (!cells.length) return null;
   const atk = cells.filter(c => isAtk(c.id) === true);
   if (!cells.some(c => isAtk(c.id) !== null)) {   // game không cho biết loại chiêu → chỉ cộng chiêu game đang đánh dấu là chiêu chính
@@ -184,16 +221,31 @@ async function kyNangGame(list, o) {
   const pts = () => (G('S') || {}).skPts | 0, lvOf = id => ((G('S') || {}).sk || {})[id] | 0;
   if (!pts() && o.chinh === false) return { ok: true, skip: 'không còn điểm kỹ năng' };
   if (!await openTab('#t-skill', 'kn', 'skill')) return null;
-  await sleep(300); const ids = skIds(), grid = !!$('#t-skill .u2k[data-id]');
-  if (!ids.length || (!grid && !$('#t-skill .plus[data-id]'))) return null;
+  await sleep(300); const grid = !!$('#t-skill .u2k[data-id]');
+  if (!skIds().length || (!grid && !$('#t-skill .plus[data-id]'))) return null;
+  const M = grid ? await skMap() : null, ids = M ? [...M.keys()] : skIds();
   const byName = ten => { const t = String(ten).trim(); if (/^#?\d+$/.test(t)) return ids.find(id => id === t.replace('#', '')); const k = norm(t); return ids.find(id => norm(skName(id)) === k) || ids.find(id => skName(id) && norm(skName(id)).startsWith(k)); };
-  const add = async (id, max) => { let n = 0; for (let g = 0; g < 60 && pts() > 0; g++) { if (max && lvOf(id) >= max) break; if (!vis($('#t-skill')) && !await openTab('#t-skill', 'kn', 'skill')) break; const b = plusFor(id); if (!b || b.disabled) break; const p0 = pts(); b.click(); await sleep(150); if ($('#askBox [data-a="1"]')) await askYes(); if (!await waitFor(() => pts() < p0, 2000)) break; n++; } return n; };
+  const add = async (id, max) => {
+    let n = 0;
+    for (let g = 0; g < 40 && pts() > 0; g++) {
+      if (max && lvOf(id) >= max) break;
+      if (!vis($('#t-skill')) && !await openTab('#t-skill', 'kn', 'skill')) break;
+      if (M && M.get(id) && M.get(id).tab != null && tabOn() !== M.get(id).tab) await gotoTab(M.get(id).tab);
+      const b = plusFor(id); if (!b || b.disabled) break;
+      const p0 = pts(), l0 = lvOf(id); b.click(); await sleep(200);
+      if ($('#askBox [data-a="1"]')) await askYes();
+      await hopCong(Math.min(p0, max ? max - l0 : 99));
+      if (!await waitFor(() => pts() < p0, 2500)) { if (modalOpen()) { $('#mClose')?.click(); await sleep(300); } break; }
+      n += Math.max(1, lvOf(id) - l0 || p0 - pts());
+    }
+    return n;
+  };
   const free0 = pts(), got = [], miss = [], notes = [];
   for (const it of list) { if (!pts()) break; const id = byName(it.ten); if (!id) { miss.push(it.ten); continue; } const n = await add(id, +it.max || 0); if (n) got.push(`${skName(id) || it.ten} +${n}`); }
   const tuDong = miss.length === list.length;   // danh sách trống / không có chiêu nào của phái này → tự cộng theo phái
   let plan = null, sois = [];
   if (tuDong && grid) {
-    plan = autoPlan();
+    plan = autoPlan(M, o.duong);
     if (plan) {
       if (plan.why) notes.push(plan.why);
       for (const id of plan.order) { if (!pts()) break; const n = await add(id, 0); if (n) got.push(`${skName(id) || '#' + id} +${n}${id === plan.main ? ' (chiêu đánh)' : !plan.main ? ' (chiêu chính)' : ''}`); }
@@ -317,7 +369,7 @@ function lvlOfRow(r) { const n = txt(r).replace(/[+＋]/g, '').trim(); if (/^\d{
 async function kyNang(o) {
   const fac0 = String((G('S') || {}).fac || ''), byFac = o.phai && fac0 && Array.isArray(o.phai[fac0]) && o.phai[fac0].length ? o.phai[fac0] : null;   // [LuoiSpeed] danh sách riêng theo phái + đường
   const list = (byFac || o.list || []).filter(x => x && String(x.ten || '').trim());
-  try { const g = await kyNangGame(list, o); if (g) return g; } catch (e) { log('kỹ năng (bảng game) lỗi: ' + (e && e.message)); }
+  try { const g = await kyNangGame(list, { ...o, duong: (o.duong && o.duong[fac0]) || '' }); if (g) return g; } catch (e) { log('kỹ năng (bảng game) lỗi: ' + (e && e.message)); }
   if ($('#t-skill .u2k[data-id]')) { const s = soi('kỹ năng: lỗi khi cộng theo bảng game'); await closeAll(); return { ok: false, why: 'không cộng được theo bảng Võ công của game', soi: s }; }   // giao diện mới: không rơi xuống cách dò chữ cũ (dễ cộng nhầm)
   if (!list.length) return { ok: true, skip: 'danh sách kỹ năng trống' };
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('kỹ năng: không thấy bảng') };
@@ -351,7 +403,7 @@ async function kyNang(o) {
   return { ok: true, msg: 'cộng kỹ năng: ' + got.join(', ') + (free ? ` · còn ${free} điểm` : '') + (miss.length ? ` · không thấy ${miss.join(', ')}` : '') };
 }
 async function quetKn() {
-  try { if (await openTab('#t-skill', 'kn', 'skill')) { await sleep(300); const S = G('S') || {}, out = [], seen = new Set(); const lvOfId = new Map(skGrid().map(c => [c.id, c.lv])); for (const id of skIds()) { const ten = skName(id); if (ten && !seen.has(ten)) { seen.add(ten); const d = isAtk(id); out.push({ ten, cap: (S.sk || {})[id] | 0, lv: lvOfId.get(id) || 0, danh: d == null ? undefined : d }); } } if (out.length) { const free = S.skPts != null ? S.skPts | 0 : readNum(null, KN_RE); await closeAll(); return { ok: true, list: out, free, fac: String(S.fac || '') }; } } } catch {}
+  try { if (await openTab('#t-skill', 'kn', 'skill')) { await sleep(300); const S = G('S') || {}, out = [], seen = new Set(); const M = await skMap(); for (const [id, c] of M) { const ten = skName(id); if (ten && !seen.has(ten)) { seen.add(ten); const d = isAtk(id); out.push({ ten, cap: (S.sk || {})[id] | 0, lv: c.lv || 0, danh: d == null ? undefined : d, duong: c.nhan || '' }); } } if (out.length) { const free = S.skPts != null ? S.skPts | 0 : readNum(null, KN_RE); await closeAll(); return { ok: true, list: out, free, fac: String(S.fac || '') }; } } } catch {}
   if (!await openKn()) return { ok: false, why: 'không mở được bảng Kỹ năng', soi: soi('quét kỹ năng: không thấy bảng') };
   const seen = new Set(), out = [];
   for (const x of knRows()) { if (x.ten && !seen.has(x.ten) && x.ten.length < 40) { seen.add(x.ten); out.push({ ten: x.ten, cap: lvlOfRow(x.r) }); } }

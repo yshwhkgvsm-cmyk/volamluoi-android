@@ -29,7 +29,8 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          # [1.8.4] chỉ build 2 bản VoLamLuoi Android (volamidle + Luan Pham); 2 bản LuoiSpeed giữ mã nguồn, không build
+          ./gradlew --no-daemon assembleVllRelease assembleLuanphamRelease
       - uses: actions/upload-artifact@v4
         with:
           name: VoLamLuoi-apk
@@ -38,18 +39,10 @@ jobs:
         with:
           name: VLL-Luan-Pham-apk
           path: app/build/outputs/apk/luanpham/release/*.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: LuoiSpeed-apk
-          path: app/build/outputs/apk/speed/release/*.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: LuoiSpeed-LuanPham-apk
-          path: app/build/outputs/apk/speedlp/release/*.apk
 
   # Bản Windows cho VPS: cùng bảng điều khiển (ui/) + phần chạy trong game (vll-game.js) với bản Android.
   windows:
-    # [1.8.3] chỉ build 4 bản Android khi đẩy mã; bản Windows chỉ build khi bấm tay (Actions › Build APK › Run workflow, tick build_windows)
+    # [1.8.4] chỉ build 2 bản Android VoLamLuoi khi đẩy mã; bản Windows chỉ build khi bấm tay (Actions › Build APK › Run workflow, tick build_windows)
     if: github.event_name == 'workflow_dispatch' && inputs.build_windows
     runs-on: windows-latest
     steps:

@@ -88,7 +88,7 @@
     async function vCmd(i, cmd, arg, ms) { const rid = 'v' + (++seq) + '_' + now(); host.send(i, 'vll:cmd', [rid, cmd, arg == null ? {} : arg]); const r = await waitMsg(i, m => m[0] === 'vll:reply' && m[1] === rid && (m[2] || { ok: false, why: 'rỗng' }), ms); return r || { ok: false, why: 'ô không trả lời' }; }
     const ptOn = () => cfg.phaiOn || cfg.tnOn || cfg.knOn;
     const ptArg = () => ({ phai: { on: !!cfg.phaiOn, ten: (cfg.phai || {})[cfg.he] || FAC[cfg.he][0], ds: Object.keys(FAC).map(h => (cfg.phai || {})[h] || FAC[h][0]) },
-      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [], phai: knPhaiArg(), chinh: cfg.knChinh !== false } });
+      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [], phai: knPhaiArg(), duong: Object.fromEntries(Object.entries(cfg.knPhai || {}).map(([f, v]) => [f, (v && v.duong) || ''])), chinh: cfg.knChinh !== false } });
     const knPhaiArg = () => { const o = {}; for (const [f, v] of Object.entries(cfg.knPhai || {})) { const L = v && v.routes && v.routes[v.duong]; if (Array.isArray(L) && L.some(x => x && x.ten)) o[f] = L.filter(x => x && x.ten); } return o; };
     const soiOnceSeen = new Set();
     async function phatTrien(i, acc) {
@@ -170,7 +170,8 @@
           const k = await vCmd(i, 'doiKnb', { the: cfg.the !== false, theKhong: cfg.theKhong, theAt: acc.theAt || 0 }, T('knb', 180000)); chk();
           if (k.theBought) { acc.theAt = now(); saveAccs(); }
           if (k.soi) addSoi(acc, k.soi);
-          if (cfg.uyKhiXong && (!k.ok || k.skip)) { log(`${acc.user}: ${k.skip ? '⏸ ' + k.why : 'đổi KNB lỗi: ' + (k.why || '?')}`); throw new Error('quà/KNB chưa xong → không ủy thác' + (k.skip ? ' (' + String(k.why || '').slice(0, 80) + ')' : '')); }
+          // [1.8.4] giữ vạn vì chưa đủ điều kiện thẻ (cấp < 100…) = xong, vẫn ủy thác
+          if (cfg.uyKhiXong && (!k.ok || (k.skip && !k.giu))) { log(`${acc.user}: ${k.skip ? '⏸ ' + k.why : 'đổi KNB lỗi: ' + (k.why || '?')}`); throw new Error('quà/KNB chưa xong → không ủy thác' + (k.skip ? ' (' + String(k.why || '').slice(0, 80) + ')' : '')); }
           log(`${acc.user}: ${k.skip ? '⏸ ' + k.why : k.ok ? `đổi ${k.bought == null ? '?' : k.bought} ${k.knbLoai || 'KNB'}${k.total != null ? ` (hôm nay ${k.total})` : ''}` : 'đổi KNB lỗi: ' + (k.why || '?')}`);
         }
         if (cfg.hb) { const h = await sCmd(i, 'hbAll', null, T('hb', 120000)); chk(); log(`${acc.user}: Hồng Bao ${h.ok ? 'xong' : 'lỗi: ' + (h.err || '?')}`); if (cfg.uyKhiXong && !h.ok) throw new Error('Hồng Bao/Đại Hồng Bao chưa xong → không ủy thác'); }

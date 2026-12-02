@@ -208,11 +208,12 @@ function fakeHost(behave) {
     ok(opens.filter(o => o[1] === 'proxy').map(o => o[0]).join() === 'ls9,ls10,ls11,ls12,ls13,ls14,ls15,ls16', 'acc 9–16 chạy qua proxy, còn lại qua IP máy');
     ok(Object.keys(E2.state().cyc.done).length === 24 && (clock - tx) < 15 * 60e3, `24 acc xong, mỗi lượt ~3 phút (tổng ${((clock - tx) / 60e3).toFixed(1)} phút)`);
     // KNB chưa xong (thẻ GD chưa hiệu lực) → không ủy thác, thử lại 1 lần sau 5 giây bằng mạng còn lại
-    const oSend = H2.send; H2.send = (i, ch, args) => { const c = H2.live[i]; if (c && c.user === 'ls2' && ch === 'vll:cmd' && args[1] === 'doiKnb') { setImmediate(() => H2.eng.onGame(i, ['vll:reply', args[0], { ok: false, skip: true, why: 'thẻ chưa có hiệu lực' }])); return; } oSend(i, ch, args); };
+    const oSend = H2.send; H2.send = (i, ch, args) => { const c = H2.live[i]; if (c && /^ls[23]$/.test(c.user) && ch === 'vll:cmd' && args[1] === 'doiKnb') { setImmediate(() => H2.eng.onGame(i, ['vll:reply', args[0], c.user === 'ls2' ? { ok: false, skip: true, why: 'thẻ chưa có hiệu lực' } : { ok: true, skip: true, giu: true, why: 'giữ vạn, không đổi KNB — cấp 16 < 100' }])); return; } oSend(i, ch, args); };
     E2.resetToday(); net.length = 0; H2.sent.length = 0; E2.start(); while (E2.state().run.on) await sleep(1000);
     const S2 = E2.state(), id2 = S2.accs.find(a => a.user === 'ls2').id;
     ok(!S2.cyc.done[id2] && /không ủy thác/.test(S2.cyc.pending[id2] || ''), 'Thẻ GD chưa hiệu lực → không đổi KNB → không ủy thác ls2: ' + (S2.cyc.pending[id2] || ''));
     ok(!H2.sent.some(x => x[0] === 'ls2' && x[1] === 'ui:cmd' && x[2][0] === 'delegate'), 'ls2 không bị ủy thác');
+    { const id3 = S2.accs.find(a => a.user === 'ls3').id; ok(S2.cyc.done[id3] && H2.sent.some(x => x[0] === 'ls3' && x[1] === 'ui:cmd' && x[2][0] === 'delegate'), '[1.8.4] acc cấp < 100 (giữ vạn vì chưa đủ điều kiện thẻ) → vẫn ủy thác, tính xong'); }
     ok(/ls2: thử lại sau 10 giây/.test(S2.logs.join('\n')) && net.slice(0, 2).join() === 'máy,proxy', '[1.8.3] acc lỗi thử lại 1 lần sau 10 giây (nghỉ giữa 2 nhóm), đổi sang proxy: ' + net.slice(0, 4).join(','));
     E2.setCfg({ proxyEnc: '' }); E2.start(); ok(!E2.state().run.on && /chưa dán proxy cố định/.test(E2.state().logs.join('\n')), 'chưa dán proxy → không chạy, báo rõ');
     // kỹ năng theo phái + đường: chỉ gửi đường đang chọn

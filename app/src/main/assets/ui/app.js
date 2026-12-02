@@ -211,12 +211,12 @@
   function knRenderPick(c) {
     const L = knGet(c), ds = knDsOf(c);
     const have = new Set(L.map(x => x.ten)), rest = ds.filter(x => !have.has(x.ten));
-    if (!editing('knPick')) $('#knPick').innerHTML = `<option value="">＋ Chọn chiêu ${L.length + 1}…${ds.length ? '' : ' (bấm Quét kỹ năng trước)'}</option>` + rest.map(x => `<option value="${E(x.ten)}">${x.lv ? 'Lv' + x.lv + ' · ' : ''}${E(x.ten)}${x.danh === true ? ' (đánh)' : x.danh === false ? ' (hỗ trợ)' : ''}</option>`).join('')
+    if (!editing('knPick')) $('#knPick').innerHTML = `<option value="">＋ Chọn chiêu ${L.length + 1}…${ds.length ? '' : ' (bấm Quét kỹ năng trước)'}</option>` + rest.map(x => `<option value="${E(x.ten)}">${x.duong ? E(x.duong) + ' · ' : ''}${x.lv ? (x.lv === 1 ? 'Nhập môn' : x.lv === 55 ? 'Trấn Phái' : 'Lv' + x.lv) + ' · ' : ''}${E(x.ten)}${x.danh === true ? ' (đánh)' : x.danh === false ? ' (hỗ trợ)' : ''}</option>`).join('')
       + (rest.length > 1 ? `<option value="*">＋ Thêm tất cả ${rest.length} chiêu còn lại</option>` : '');
   }
   function knRenderTable(c) {
     const L = knGet(c), ds = knDsOf(c), info = new Map(ds.map(x => [x.ten, x]));
-    const tag = x => { const i = info.get(x.ten); return i ? `<span class="mu">${i.lv ? 'Lv' + i.lv : ''}${i.danh === true ? ' · đánh' : i.danh === false ? ' · hỗ trợ' : ''}</span>` : ''; };
+    const tag = x => { const i = info.get(x.ten); return i ? `<span class="mu">${i.duong ? E(i.duong) + ' · ' : ''}${i.lv ? (i.lv === 1 ? 'Nhập môn' : i.lv === 55 ? 'Trấn Phái' : 'Lv' + i.lv) : ''}${i.danh === true ? ' · đánh' : i.danh === false ? ' · hỗ trợ' : ''}</span>` : ''; };
     $('#tKn').innerHTML = L.length ? '<tr><th>#</th><th>Chiêu</th><th>Tăng</th><th></th></tr>' + L.map((x, k) => { const mx = (x.max | 0) > 0;
       return `<tr data-k="${k}"><td><b>${k + 1}</b></td><td><input class="t" data-f="ten" value="${E(x.ten)}"> ${tag(x)}</td>`
         + `<td><select data-f="mode"><option value="max" ${mx ? '' : 'selected'}>Luôn max</option><option value="cap" ${mx ? 'selected' : ''}>Tới cấp</option></select>${mx ? ` <input type="number" min="1" max="99" data-f="max" value="${x.max | 0}">` : ''}</td>`
@@ -245,7 +245,7 @@
     const r = await eng.quetKn(+i); e.target.disabled = false;
     if (!r.ok) { $('#knMsg').innerHTML = `<span class="bad">${E(r.why)}</span>`; return; }
     // [1.8.2] quét chỉ nạp danh sách để chọn (không tự đổ hết vào bảng) — chọn chiêu theo thứ tự ở ô ＋ Chọn chiêu
-    const fac = r.fac || knSel.fac || '_', D = JSON.parse(JSON.stringify(eng.state().cfg.knDs || {})); D[fac] = r.list.map(x => ({ ten: x.ten, lv: x.lv | 0, danh: x.danh }));
+    const fac = r.fac || knSel.fac || '_', D = JSON.parse(JSON.stringify(eng.state().cfg.knDs || {})); D[fac] = r.list.map(x => ({ ten: x.ten, lv: x.lv | 0, danh: x.danh, duong: x.duong || '' }));
     if (r.fac && !knSel.fac && $(`#knFac option[value="${r.fac}"]`)) knSel.fac = r.fac;   // tự chuyển sang phái của ô vừa quét
     eng.setCfg({ knDs: D }); $('#knMsg').textContent = `quét được ${r.list.length} chiêu${r.free != null ? ` · còn ${r.free} điểm` : ''} — chọn chiêu 1, 2, 3… ở ô ＋ Chọn chiêu`; render(true); };
   bind('#cPhaiOn', 'phaiOn'); bind('#cTnOn', 'tnOn'); bind('#cKnOn', 'knOn');

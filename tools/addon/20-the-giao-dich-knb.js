@@ -77,7 +77,11 @@ async function batTuMuaThe() {
   const on = !!cb.checked; const w = $('#u20wx'); if (w && visEl(w)) { w.click(); await sleep(300); }
   return on ? { ok: true, was } : { ok: false, why: 'bấm ô Tự mua Thẻ Giao Dịch nhưng không bật được' };
 }
+// [1.8.4] giu: true = chưa có thẻ vì ĐIỀU KIỆN (cấp < 100, KNB khóa < 200, thẻ Tự mua chưa có hiệu lực…) → giữ vạn là đúng, KHÔNG phải lỗi
+// (bản cũ coi là lỗi → "quà/KNB chưa xong → không ủy thác" với mọi acc cấp thấp)
 async function ensureThe(arg) {
+  const D0 = charData();
+  if (D0 && D0.lvl && D0.lvl < 100) return { ok: false, giu: true, why: `cấp ${D0.lvl} < 100, chưa dùng được Thẻ Giao Dịch → giữ vạn` };   // cấp thấp: không mở Trợ Thủ / Kỳ Trân Các
   const tu = await batTuMuaThe().catch(e => ({ ok: false, why: String(e && e.message) }));
   if (tu.ok) log(tu.was ? 'Trợ Thủ: Tự mua Thẻ Giao Dịch đã bật sẵn' : 'Trợ Thủ: đã bật Tự mua Thẻ Giao Dịch');
   else log('Trợ Thủ: ' + tu.why + ' → thử mua ở Kỳ Trân Các');
@@ -85,9 +89,9 @@ async function ensureThe(arg) {
   if (tu.ok) {   // game tự mua khi đủ điều kiện → chỉ xem thẻ đang có hiệu lực chưa, không tự đi mua nữa
     if (theUntil(D)) return { ok: true, active: true, how: 'còn hạn · Tự mua bật trong Trợ Thủ' };
     if (arg.theAt && Date.now() - arg.theAt < 23 * 3600e3) return { ok: true, active: true, how: 'mua chưa tới 23 giờ trước · Tự mua bật trong Trợ Thủ' };
-    return { ok: false, tuMua: true, why: 'đã bật Tự mua Thẻ Giao Dịch trong Trợ Thủ — thẻ chưa có hiệu lực (game tự mua khi có KNB khóa và đủ điều kiện)' };
+    return { ok: false, tuMua: true, giu: true, why: 'đã bật Tự mua Thẻ Giao Dịch trong Trợ Thủ — thẻ chưa có hiệu lực (game tự mua khi có KNB khóa và đủ điều kiện) → giữ vạn' };
   }
-  if (D && D.lvl && D.lvl < 100) return { ok: false, why: `cấp ${D.lvl} < 100 (Thẻ Giao Dịch cần cấp 100 + tài khoản ≥ 3 ngày)` };
+  if (D && D.lvl && D.lvl < 100) return { ok: false, giu: true, why: `cấp ${D.lvl} < 100 (Thẻ Giao Dịch cần cấp 100 + tài khoản ≥ 3 ngày)` };
   if (theUntil(D)) return { ok: true, active: true, how: 'còn hạn (dữ liệu nhân vật)' };
   if (arg.theAt && Date.now() - arg.theAt < 23 * 3600e3) return { ok: true, active: true, how: 'mua chưa tới 23 giờ trước' };
   const e = await openKtc(); if (e) return { ok: false, why: e };
@@ -95,15 +99,16 @@ async function ensureThe(arg) {
   if (!f) { const s = soi('không thấy Thẻ Giao Dịch trong Kỳ Trân Các'); await closeModal(); return { ok: false, why: 'không thấy Thẻ Giao Dịch trong Kỳ Trân Các', soi: s }; }
   const ct = txt(f.c);
   if (/còn\s*\d+\s*(giờ|h\b|phút)|đang\s*(hiệu lực|dùng|kích hoạt)|đã\s*kích hoạt|hết hạn lúc|hạn\s*:?\s*\d/i.test(ct) && !/hết hạn\s*$/i.test(ct)) { await closeModal(); return { ok: true, active: true, how: 'Kỳ Trân Các báo còn hạn' }; }
-  if (D && D.knbk && D.knbk < 200) { await closeModal(); return { ok: false, why: `KNB khóa ${D.knbk} < 200, chưa mua được thẻ` }; }
+  if (D && D.knbk && D.knbk < 200) { await closeModal(); return { ok: false, giu: true, why: `KNB khóa ${D.knbk} < 200, chưa mua được thẻ` }; }
   const invBefore = new Set((charData() || { inv: [] }).inv.map(x => x.uid)), t0 = toastTxt(), k0 = D ? D.knbk : null;
-  if (f.b.disabled) { await closeModal(); return { ok: false, why: 'nút mua Thẻ Giao Dịch bị khóa (chưa đủ cấp / ngày tuổi / KNB khóa)' }; }
+  if (f.b.disabled) { await closeModal(); return { ok: false, giu: true, why: 'nút mua Thẻ Giao Dịch bị khóa (chưa đủ cấp / ngày tuổi / KNB khóa)' }; }
   f.b.click(); await sleep(900);
   if ($('#askBox')) { const box = $('#askBox'); if (/thẻ|giao dịch|mua|xác nhận|khóa/i.test(txt(box))) { box.querySelector('[data-a="1"]')?.click(); await sleep(1200); } else { box.querySelector('[data-a="0"]')?.click(); await closeModal(); return { ok: false, why: 'hộp xác nhận lạ: ' + txt(box).slice(0, 80) }; } }
   await sleep(800);
   const msg = toastTxt() !== t0 ? toastTxt() : '';
   await closeModal();
-  if (/không đủ|thiếu|cần cấp|chưa đủ|không thể|ngày tuổi|thất bại/i.test(msg)) return { ok: false, why: 'game báo: ' + msg };
+  if (/không đủ|thiếu|cần cấp|chưa đủ|ngày tuổi/i.test(msg)) return { ok: false, giu: true, why: 'game báo: ' + msg };
+  if (/không thể|thất bại/i.test(msg)) return { ok: false, why: 'game báo: ' + msg };
   D = charData();
   const spent = k0 != null && D && D.knbk < k0;
   if (theUntil(D)) return { ok: true, active: true, bought: true, how: 'đã mua, thẻ có hiệu lực' };
@@ -136,7 +141,9 @@ async function doiKnb(arg) {
   if (arg.the !== false) {
     the = await ensureThe(arg);
     log(the.ok ? `Thẻ Giao Dịch: ${the.how}` : `Thẻ Giao Dịch chưa bật được: ${the.why}`);
-    if (!the.ok && arg.theKhong !== 'doi') return { ok: false, skip: true, the, why: `chưa bật được Thẻ Giao Dịch (${the.why}) → giữ vạn, không đổi KNB`, soi: the.soi };
+    if (!the.ok && arg.theKhong !== 'doi') return the.giu
+      ? { ok: true, skip: true, giu: true, the, why: `giữ vạn, không đổi KNB — ${the.why}` }   // điều kiện chưa đủ: xong phần KNB, vẫn ủy thác
+      : { ok: false, skip: true, the, why: `chưa bật được Thẻ Giao Dịch (${the.why}) → giữ vạn, không đổi KNB`, soi: the.soi };
   }
   const k = await buyKnb();
   return { ok: !!k.ok, bought: k.bought, total: k.total, why: k.err, the, theBought: !!(the && the.bought), knbLoai: the && the.ok ? 'KNB thường' : 'KNB khóa' };
