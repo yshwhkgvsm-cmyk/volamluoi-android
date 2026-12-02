@@ -1,0 +1,3 @@
+package org.json; import java.util.*; public class JSONObject { Map<String,Object> m=new LinkedHashMap<>(); public JSONObject(){} public JSONObject(String s){ throw new RuntimeException("stub"); }
+ public JSONObject put(String k,Object v){m.put(k,v);return this;} public String optString(String k,String d){return d;} public int optInt(String k,int d){return d;} public static String quote(String s){return "\""+s+"\"";}
+ public String toString(){StringBuilder b=new StringBuilder("{");for(Map.Entry<String,Object> e:m.entrySet()){if(b.length()>1)b.append(',');b.append('"').append(e.getKey()).append("\":");Object v=e.getValue();b.append(v instanceof String?"\""+v+"\"":String.valueOf(v));}return b.append('}').toString();} }

@@ -100,7 +100,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     </div>
     <div id="proxyBox">
     <p class="mu">Nhóm 1 → proxy 1, nhóm 2 → proxy 2… (hết danh sách thì quay lại đầu). Đổi IP lúc mọi ô đã đóng; kiểm IP xong mới mở nhóm. Đặt <b>số acc mỗi nhóm = 3</b> để 3 acc / 1 IP.</p>
-    <div class="row">Dòng không ghi kiểu là <select data-k="pxKieu"><option value="http">HTTP</option><option value="socks5">SOCKS5 (như Volamluoi Proxy)</option></select> <span class="mu">SOCKS5 có user:pass dùng được (app tự mở cổng nội bộ)</span></div>
+    <div class="row">Dòng không ghi kiểu là <select data-k="pxKieu"><option value="auto">Tự nhận (thử SOCKS5, không phải thì HTTP)</option><option value="http">HTTP</option><option value="socks5">SOCKS5 (như Volamluoi Proxy)</option></select> <span class="mu">SOCKS5 (có hoặc không user:pass) luôn đi qua cổng nội bộ của app — ô game và nút Kiểm tra cùng một đường</span></div>
     <textarea id="cProxy" placeholder="Mỗi dòng 1 proxy:&#10;1.2.3.4:8080&#10;1.2.3.4:8080:user:pass&#10;user:pass@proxy.vn:3128&#10;socks5://user:pass@5.6.7.8:1080" autocapitalize="off" spellcheck="false"></textarea>
     <div class="mu" id="cProxyInfo"></div>
     <div class="row">Proxy lỗi hết thì <select id="cIpHet"><option value="dung">dừng chạy</option><option value="that">chạy bằng IP thật</option></select></div>
@@ -124,12 +124,14 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <table class="tb" id="tTn"></table><button class="b" id="tnAdd">+ Thêm khoảng cấp</button>
     <hr>
     <div class="row"><label><input type="checkbox" id="cKnOn"> <b>Tự cộng điểm Kỹ năng</b> theo thứ tự ưu tiên</label></div>
-    <p class="mu">Cộng kỹ năng 1 tới cấp tối đa đặt, rồi tới kỹ năng 2… Tên phải đúng như trong game — bấm Quét để lấy từ 1 ô đang chơi.</p>
+    <p class="mu">Như Doanh Trại / Mộ Binh: bấm <b>Quét kỹ năng</b> (1 ô đang chơi), rồi chọn chiêu 1, 2, 3… theo thứ tự; mỗi chiêu chọn <b>Luôn max</b> hoặc <b>Tới cấp N</b>. App cộng chiêu 1 tới mức đặt rồi mới sang chiêu 2… Sắp lại bằng ↑ ↓, bỏ bằng ✕, <b>Xóa hết</b> để cài lại.</p>
     <div class="row">Phái <select id="knFac"><option value="">Chung (mọi phái)</option><option value="shaolin">Thiếu Lâm</option><option value="tianwang">Thiên Vương</option><option value="tangmen">Đường Môn</option><option value="wudu">Ngũ Độc</option><option value="emei">Nga My</option><option value="cuiyan">Thúy Yên</option><option value="gaibang">Cái Bang</option><option value="tianren">Thiên Nhẫn</option><option value="wudang">Võ Đang</option><option value="kunlun">Côn Lôn</option><option value="huashan">Hoa Sơn</option></select>
       <span id="knDuongBox" style="display:none">Đường <select id="knDuong"></select><input class="w" id="knDuongTen" placeholder="tên đường mới (Quyền, Côn…)" style="width:9em"><button class="b" id="knDuongAdd">＋ Đường</button><button class="b" id="knDuongDel">Xóa đường</button></span></div>
-    <p class="mu" id="knFacTip">Chọn phái để đặt danh sách riêng theo từng đường (vd Thiếu Lâm: Quyền / Côn / Đao) — acc phái đó cộng theo đường đang chọn; phái chưa đặt dùng danh sách Chung; không trùng chiêu nào thì cộng chiêu chính.</p>
+    <p class="mu" id="knFacTip">Chọn phái để đặt danh sách riêng theo từng đường (vd Thiếu Lâm: Quyền / Côn / Đao) — acc phái đó cộng theo đường đang chọn; phái chưa đặt dùng danh sách Chung; danh sách không có chiêu nào của phái đó (hoặc để trống) thì <b>tự cộng theo phái</b>: dồn điểm vào chiêu đánh cột cấp cao nhất đã mở, thừa thì cộng chiêu hỗ trợ từ cột 20 trở lên (không tự cộng Quyền / Côn / Đao pháp cột 10).</p>
+    <div class="row"><label><input type="checkbox" data-k="knChinh"> <b>Tự chọn chiêu chính</b>: chiêu đánh mới đủ cấp (≥ ½ cấp chiêu cũ, tối đa cần cấp 10) thì đặt làm chiêu chính</label></div>
     <table class="tb" id="tKn"></table>
-    <div class="row"><button class="b" id="knAdd">+ Thêm kỹ năng</button><span style="flex:1"></span>Quét từ ô <select id="knSlot"></select><button class="b" id="knQuet">Quét kỹ năng</button></div>
+    <div class="row"><select id="knPick" style="flex:1;min-width:12em"></select><button class="b" id="knAdd" title="gõ tên chiêu bằng tay">+ Gõ tên</button><button class="b" id="knXoa">Xóa hết</button></div>
+    <div class="row"><span style="flex:1"></span>Quét từ ô <select id="knSlot"></select><button class="b" id="knQuet">Quét kỹ năng</button></div>
     <div class="mu" id="knMsg"></div></div>
   <div class="card"><h2>Việc mỗi acc</h2>
     <p class="mu">Quà ngày (điểm danh, mốc cấp…) luôn nhận.</p>

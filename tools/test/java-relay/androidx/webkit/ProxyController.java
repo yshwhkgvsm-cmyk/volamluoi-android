@@ -1,0 +1,2 @@
+package androidx.webkit; import java.util.concurrent.Executor; public class ProxyController { public static String last; static ProxyController i=new ProxyController(); public static ProxyController getInstance(){return i;}
+ public void setProxyOverride(ProxyConfig c, Executor e, Runnable r){ last=c.rule; e.execute(r);} public void clearProxyOverride(Executor e, Runnable r){ last=null; e.execute(r);} }

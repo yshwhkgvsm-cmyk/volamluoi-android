@@ -223,6 +223,8 @@ function fakeHost(behave) {
     {
       const Q = E2.parseProxies('103.1.2.3:1080:u1:p@ss\nsocks5://u2:p2@9.8.7.6:1080\nhttp://5.5.5.5:80', 'socks5');
       ok(Q[0].scheme === 'socks5' && Q[0].user === 'u1' && Q[0].pass === 'p@ss' && Q[1].scheme === 'socks5' && Q[2].scheme === 'http', 'kiểu mặc định SOCKS5: ip:port:user:pass → socks5 có mật khẩu; dòng ghi http:// vẫn là HTTP');
+      const QA = E2.parseProxies('103.1.2.3:1080:u1:p1\nsocks5://9.8.7.6:1080\nhttp://5.5.5.5:80', 'auto');
+      ok(QA[0].scheme === 'auto' && QA[0].user === 'u1' && QA[1].scheme === 'socks5' && QA[2].scheme === 'http', '[1.8.2] kiểu "Tự nhận": dòng không ghi kiểu → auto (máy tự thử SOCKS5 rồi HTTP); dòng ghi rõ giữ nguyên');
       ok(E2.parseProxies('1.2.3.4:8080:u:p')[0].scheme === 'http', 'bản cũ (không chọn kiểu) vẫn hiểu là HTTP như trước');
       const got = []; H2.proxy = p => { got.push(p ? p.scheme + ':' + (p.user || '') : 'máy'); net.push(p ? 'proxy' : 'máy'); return p ? { ok: true, ip: '103.9.9.9' } : { ok: true, ip: '45.45.45.45' }; };
       H2.dec = s => s === 'ENC' ? 'abc123' : s === 'PX5' ? '103.1.2.3:1080:u1:p@ss' : '';

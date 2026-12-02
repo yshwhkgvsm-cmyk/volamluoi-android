@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf8"><title>Võ Lâm Idle</title>
+<!-- [1.8.2] bảng Võ công như bản Soi kimhung1/3/4/7 (02/12/2026): #t-skill .u2kc (cột Cơ bản / Lv10 / Lv20…) > .u2k[data-id] (lock / on / main),
+     tên chiêu ở G('SK') + JX.skills (enemy = chiêu đánh); S.main = 0 → game tự lấy chiêu đánh cấp cao nhất làm chiêu chính;
+     đổi chiêu chính: nút ▾ của ô tay phải #bTayP → bảng biểu tượng chiêu. Có cả bảng Tổ đội #xwPt (ô tên #xwPtQ, Mời [data-b=moi], ô tự từ chối #xwPtTc). -->
+<style>.hidden{display:none}</style>
+<div id="app"><span id="lv">20</span><div id="toast"></div>
+<div id="hud"><button id="bMain" title="Chiêu chính: Đánh thường"></button><button id="bTayP" title="Tay phải"><i></i><s class="pk">▾</s></button></div>
+<div id="nav"><button class="vn-n21" data-n="nv"></button><button class="vn-n21" data-n="kn"></button><button class="vn-n21" data-n="doi"></button></div>
+<main id="panel" class="hidden"><div id="u20wh"><span id="u20wt"></span><button id="u20wx">✕</button></div>
+ <div class="tab hidden" id="t-char"></div><div class="tab hidden" id="t-skill"></div><div class="tab hidden" id="t-team"></div></main>
+<div id="tayMenu" class="hidden"></div>
+<div id="modal" class="hidden"><div id="mBody"></div><button id="mClose">✕</button></div></div>
+<script>
+const $ = s => document.querySelector(s);
+// Thiếu Lâm: [id, tên, cột cấp, chiêu đánh?]
+const L = [[4, 'Thiếu Lâm Côn Pháp', 10, 0], [6, 'Thiếu Lâm Đao Pháp', 10, 0], [8, 'Thiếu Lâm Quyền Pháp', 10, 0], [10, 'Kim Cang Phục Ma', 10, 0], [14, 'Hàng Long Bất Vũ', 10, 1],
+  [15, 'Bất Động Minh Vương', 20, 0], [16, 'La Hán Trận', 30, 0], [20, 'Như Lai Thiên Diệp', 40, 0], [11, 'Long Trảo Hổ Trảo', 50, 1], [19, 'Hoành Tảo Lục Hợp', 50, 1], [271, 'Ma Ha Vô Lượng', 50, 1]];
+window.JX = { skills: Object.fromEntries(L.map(([id, n, lv, a]) => [id, { id, n, enemy: !!a, radius: 60 }])) };
+const CH = window.CH = { name: 'kimhung7', lvl: 19, fac: 'shaolin', attrPts: 0, skPts: 3, sk: {}, main: 0, pt: { pid: 0, mem: [], leader: false }, autoNo: true, invites: [] };
+const autoMain = () => { if (CH.main && CH.sk[CH.main]) return CH.main; const a = L.filter(x => x[3] && CH.sk[x[0]] > 0).sort((p, q) => q[2] - p[2] || CH.sk[q[0]] - CH.sk[p[0]]); return a.length ? a[0][0] : 0; };
+const nameOf = id => (L.find(x => x[0] == id) || [0, 'Đánh thường'])[1];
+function hud() { const m = autoMain(); $('#bMain').title = 'Chiêu chính: ' + nameOf(m); $('#lv').textContent = CH.lvl; }
+window.H5 = { G: k => k === 'S' ? { name: CH.name, fac: CH.fac, lvl: CH.lvl, attrPts: CH.attrPts, skPts: CH.skPts, sk: CH.sk, main: CH.main, attr: {} }
+  : k === 'SK' ? Object.fromEntries(L.map(([id, n]) => [id, { n }])) : k === 'PT' ? { pid: CH.pt.pid, mem: CH.pt.mem.map(n => ({ name: n })), me: { leader: CH.pt.leader } } : null, st: {} };
+function tab(id, title) { $('#panel').classList.remove('hidden'); document.body.classList.add('u20win'); $('#u20wt').textContent = title; for (const t of document.querySelectorAll('.tab')) t.classList.toggle('hidden', t.id !== id); }
+function drawSkill() { tab('t-skill', 'Kỹ năng'); const m = autoMain();
+  const cols = [...new Set(L.map(x => x[2]))];
+  $('#t-skill').innerHTML = '<div class="u2kg"><div class="u2kc"><div class="u2kh">Cơ bản</div><div class="u2k on" id="u2basic"><i>2</i></div></div>' + cols.map(lv => `<div class="u2kc"><div class="u2kh">Lv${lv}</div>` + L.filter(x => x[2] === lv).map(([id]) => {
+    const lock = lv > CH.lvl, v = CH.sk[id] | 0;
+    return `<div class="u2k ${lock ? 'lock ' : ''}${id === m ? 'main ' : ''}${v ? 'on' : ''}" data-id="${id}"><img src="img/s/${id}.png" alt=""><i>${v || ''}</i>${!lock && CH.skPts > 0 && v < Math.min(20, CH.lvl) ? `<button class="plus" data-id="${id}">+</button>` : ''}</div>`; }).join('') + '</div>').join('') + `</div><div class="u2foot"><span class="u2pts">Điểm kỹ năng còn: <b>${CH.skPts}</b></span></div>`;
+  for (const b of document.querySelectorAll('#t-skill .plus')) b.onclick = e => { e.stopPropagation(); if (CH.skPts <= 0) return; CH.skPts--; CH.sk[b.dataset.id] = (CH.sk[b.dataset.id] | 0) + 1; hud(); drawSkill(); };
+  for (const c of document.querySelectorAll('#t-skill .u2k[data-id]')) c.onclick = () => { $('#toast').textContent = 'xem ' + nameOf(c.dataset.id); }; }
+$('#bTayP .pk').onclick = () => { const M = $('#tayMenu'); M.classList.remove('hidden'); M.innerHTML = '<button data-sk="0"><i style="background-image:url(img/s/nh_kim.png)"></i></button>' + L.filter(x => x[3] && CH.sk[x[0]] > 0).map(([id]) => `<button data-sk="${id}"><i style="background-image:url(img/s/${id}.png)"></i></button>`).join('');
+  for (const b of M.querySelectorAll('[data-sk]')) b.onclick = () => { CH.main = +b.dataset.sk; M.classList.add('hidden'); hud(); }; };
+function drawTeam() { tab('t-team', 'Tổ đội'); $('#t-team').innerHTML = `<div id="xwPt"><label class="xa xt"><input type="checkbox" id="xwPtTc" ${CH.autoNo ? 'checked' : ''}> Tự động từ chối tổ đội</label><input class="xi" id="xwPtQ" placeholder="tên…"><button class="xwb" data-b="moi">Mời vào</button><button class="xwx" data-b="x">✕</button></div>`;
+  $('#xwPtTc').onchange = e => { CH.autoNo = e.target.checked; };
+  $('#xwPt [data-b="moi"]').onclick = () => { const n = $('#xwPtQ').value.trim(); if (n) { CH.invites.push(n); if (!CH.pt.pid) { CH.pt = { pid: 1, mem: [CH.name], leader: true }; } } };
+  $('#xwPt [data-b="x"]').onclick = () => { $('#panel').classList.add('hidden'); document.body.classList.remove('u20win'); }; }
+window.moiToi = from => { document.body.insertAdjacentHTML('beforeend', `<div id="ptInv">${from} mời bạn vào tổ đội <button id="ptY">Đồng ý</button><button id="ptN">Từ chối</button></div>`);
+  $('#ptY').onclick = () => { CH.pt = { pid: 9, mem: [from, CH.name], leader: false }; $('#ptInv').remove(); CH.ans = 'y'; }; $('#ptN').onclick = () => { $('#ptInv').remove(); CH.ans = 'n'; }; };
+$('#mClose').onclick = () => $('#modal').classList.add('hidden');
+$('#u20wx').onclick = () => { $('#panel').classList.add('hidden'); document.body.classList.remove('u20win'); };
+for (const b of document.querySelectorAll('.vn-n21')) b.onclick = () => ({ kn: drawSkill, doi: drawTeam })[b.dataset.n]?.();
+hud();
+</script>

@@ -8,18 +8,18 @@
   const DEF = () => ({ nhom: 4, phut: 30, dangKy: true, taoNv: true, he: 'hoa', sex: 'nu', tenKieu: 'user', tenTien: '', knb: true, hb: true, uyThac: true, lap: false, vaoGame: 5,
     ip: false, ipHet: 'dung', proxyEnc: '', the: true, theKhong: 'giu',
     phaiOn: true, phai: { kim: 'Thiên Vương', moc: 'Đường Môn', thuy: 'Thúy Yên', hoa: 'Thiên Nhẫn', tho: 'Võ Đang' },
-    tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [],
+    tnOn: false, tnRows: [{ tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }], knOn: false, knList: [], knChinh: true, knDs: {},
     toDoi: false, thu: false, gui: { on: false, to: '', knb: true, giu: 0, pho: true, hkmp: true, bk: true, them: '' }, gs: { on: false, xanh: true, keep: 1000000, hop: true, do: false, n: 20, giaMax: 100 },
       ipMode: 'proxy', gateCc: 'VN,JP,KR,TH', gateRetry: 5, vpnList: [], vpnN: 3, vpnStart: true, ipLoi: true,     // đổi IP: proxy | vpn (OpenVPN); mỗi N acc; đổi khi bắt đầu; gặp lỗi đổi + chạy lại
     cheDo: 'day-du', dkUyThac: false, locAcc: 'tatca',
-    uyKhiXong: false, knPhai: {}, pxKieu: 'http', nhomPx: 0 });   // pxKieu: kiểu proxy khi dòng không ghi http:// / socks5:// · nhomPx: 4 = nhóm qua proxy chỉ mở 4 acc   // [LuoiSpeed] chỉ ủy thác khi quà/KNB + Hồng Bao xong · kỹ năng theo phái: { mã phái: { duong, routes: { tên đường: [{ten,max}] } } }                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
+    uyKhiXong: false, knPhai: {}, pxKieu: 'auto', nhomPx: 0 });   // pxKieu: kiểu proxy khi dòng không ghi http:// / socks5:// · nhomPx: 4 = nhóm qua proxy chỉ mở 4 acc   // [LuoiSpeed] chỉ ủy thác khi quà/KNB + Hồng Bao xong · kỹ năng theo phái: { mã phái: { duong, routes: { tên đường: [{ten,max}] } } }                   // chế độ: đầy đủ | chỉ đăng ký nhanh (+ ủy thác ngay); lọc acc: tất cả | chưa ĐK | đã ĐK
   const FAC = { kim: ['Thiếu Lâm', 'Thiên Vương'], moc: ['Đường Môn', 'Ngũ Độc'], thuy: ['Nga My', 'Thúy Yên'], hoa: ['Thiên Nhẫn', 'Cái Bang'], tho: ['Côn Lôn', 'Võ Đang'] };
   // Danh sách proxy: mỗi dòng 1 cái — host:port | host:port:user:pass | user:pass@host:port | http(s)://… | socks5://host:port
   function parseProxies(text, defScheme) {
     const out = [];
     for (let ln of String(text || '').split(/\r?\n/)) {
       ln = ln.trim(); if (!ln || ln.startsWith('#')) continue;
-      let scheme = defScheme === 'socks5' ? 'socks5' : 'http', m = /^(https?|socks5?|socks4):\/\/(.*)$/i.exec(ln); if (m) { scheme = m[1].toLowerCase(); if (scheme === 'socks') scheme = 'socks5'; ln = m[2]; }
+      let scheme = defScheme === 'socks5' ? 'socks5' : defScheme === 'auto' ? 'auto' : 'http', m = /^(https?|socks5?|socks4):\/\/(.*)$/i.exec(ln); if (m) { scheme = m[1].toLowerCase(); if (scheme === 'socks') scheme = 'socks5'; ln = m[2]; }
       let user = '', pass = '', host = '', port = 0;
       if ((m = /^([^:@\s]+):([^@\s]*)@([^:\s]+):(\d{1,5})\/?$/.exec(ln))) [, user, pass, host, port] = m;
       else if ((m = /^([^:\s]+):(\d{1,5}):([^:\s]+):(\S+)$/.exec(ln))) [, host, port, user, pass] = m;
@@ -58,6 +58,7 @@
       for (let k = 0; k < L.length; k++) {
         const idx = (b + k) % L.length, p = L[idx]; if (bad.has(p.label)) continue;
         const r = await setIp(p); if (stopped()) return { ok: false, why: 'đã dừng' };
+        if (r.ok && r.kieu && p.scheme === 'auto') p = { ...p, label: `${p.label} ${r.kieu}` };   // [1.8.2] kiểu proxy máy tự nhận
         if (r.ok) { run.ip = r.ip; run.proxy = p.gate ? `VPN Gate ${r.cc || ''} ${r.server || ''}`.trim() : `${idx + 1}/${L.length} ${p.label}`; emit(); return { ok: true, ip: r.ip, idx, p: p.gate ? { ...p, label: `VPN Gate ${r.cc || ''} ${r.server || ''} qua ${r.via || '?'}` } : p }; }
         if (p.gate) { log(`❌ VPN Gate: ${r.why || 'lỗi'}`); return { ok: false, why: 'VPN Gate: ' + (r.why || 'lỗi') }; }
         bad.add(p.label); log(`❌ ${p.vpn ? 'VPN' : 'proxy'} ${idx + 1} (${p.label}): ${r.why || 'lỗi'} → thử ${p.vpn ? 'VPN' : 'proxy'} kế`);
@@ -87,7 +88,7 @@
     async function vCmd(i, cmd, arg, ms) { const rid = 'v' + (++seq) + '_' + now(); host.send(i, 'vll:cmd', [rid, cmd, arg == null ? {} : arg]); const r = await waitMsg(i, m => m[0] === 'vll:reply' && m[1] === rid && (m[2] || { ok: false, why: 'rỗng' }), ms); return r || { ok: false, why: 'ô không trả lời' }; }
     const ptOn = () => cfg.phaiOn || cfg.tnOn || cfg.knOn;
     const ptArg = () => ({ phai: { on: !!cfg.phaiOn, ten: (cfg.phai || {})[cfg.he] || FAC[cfg.he][0], ds: Object.keys(FAC).map(h => (cfg.phai || {})[h] || FAC[h][0]) },
-      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [], phai: knPhaiArg() } });
+      tn: { on: !!cfg.tnOn, rows: cfg.tnRows || [] }, kn: { on: !!cfg.knOn, list: cfg.knList || [], phai: knPhaiArg(), chinh: cfg.knChinh !== false } });
     const knPhaiArg = () => { const o = {}; for (const [f, v] of Object.entries(cfg.knPhai || {})) { const L = v && v.routes && v.routes[v.duong]; if (Array.isArray(L) && L.some(x => x && x.ten)) o[f] = L.filter(x => x && x.ten); } return o; };
     const soiOnceSeen = new Set();
     async function phatTrien(i, acc) {
@@ -134,6 +135,7 @@
       if (inGame && inGame.fail) throw new Error('tạo nhân vật: ' + inGame.fail.why);
       if (!inGame) throw new Error(`quá ${cfg.vaoGame} phút chưa vào game (${s.screen || s.phase || '?'})`);
       if (acc.char !== 'ok') { acc.char = 'ok'; saveAccs(); if (canNv) log(`${acc.user}: ✅ đã tạo nhân vật, vào game`); }
+      if (cfg.toDoi) { const t = await vCmd(i, 'tenNv', {}, T('tenNv', 8000)); if (t && t.ten && slots[i]) slots[i].ten = t.ten; }   // [1.8.2] đọc tên nhân vật ngay → các ô khác biết trưởng tổ / người cùng nhóm sớm
       if (chiDk && !cfg.dkUyThac) { cyc.done[acc.id] = vnDay(now()); delete cyc.pending[acc.id]; saveCyc(); set('xong'); host.close(i); return; }   // chỉ đăng ký + tạo NV: xong là đóng
       host.send(i, 'lab:auto:cfg', [AUTO()]);
       if (!chiDk) {   // chế độ "chỉ đăng ký + ủy thác": bỏ quà / phát triển / thời gian chơi, ủy thác ngay
@@ -155,14 +157,15 @@
       if (cfg.gs && cfg.gs.on) { set('Giáng Sinh'); const r = await vCmd(i, 'giangSinh', { ...cfg.gs }, T('gs', 300000)); chk(); log(`${acc.user}: 🎄 Giáng Sinh — ${r.ok ? (r.msg || r.skip) : 'lỗi: ' + (r.why || '?')}`); }
       if (ptOn()) { set('phái / tiềm năng / kỹ năng'); await phatTrien(i, acc); chk(); }
       set('đang chơi', '');
-      let ptAt = now(), tdAt = 0, tdMsg = '';
+      let ptAt = now(), tdAt = 0, tdMsg = '', tdGap = T('toDoiNhanh', 8000);
       while (now() < ctx.deadline) {
         chk(); await sleep(Math.min(T('tick', 5000), Math.max(10, ctx.deadline - now())));
-        if (cfg.toDoi && now() - tdAt >= T('toDoi', 30000)) {   // tự tổ đội: các acc đang mở cùng nhóm (≤ 8) vào chung 1 tổ, trưởng tổ = ô đầu tiên
-          tdAt = now(); const ten = x => x && x.phase === 'ingame' && ((x.status && x.status.name) || x.ten);
-          const team = slots.filter(ten).map(ten).slice(0, 8);
-          const r = await vCmd(i, 'toDoi', { team, leader: team[0] || '' }, T('toDoiCmd', 30000)); chk();
+        if (cfg.toDoi && now() - tdAt >= tdGap) {   // tự tổ đội: các acc đang mở cùng nhóm (≤ 8) vào chung 1 tổ, trưởng tổ = ô đầu nhóm (ô số nhỏ nhất đang trong game)
+          tdAt = now(); const ten = x => x && ((x.status && x.status.name) || x.ten);
+          const vao = slots.slice(0, 8).filter(x => x && x.phase === 'ingame'), team = vao.filter(ten).map(ten);
+          const r = await vCmd(i, 'toDoi', { team, leader: (vao[0] && ten(vao[0])) || '', full: vao.length > 1 && team.length === vao.length }, T('toDoiCmd', 45000)); chk();
           if (r.ten && slots[i]) slots[i].ten = r.ten;   // tên nhân vật của ô (để các ô khác biết mà mời / nhận lời)
+          tdGap = r.inParty && !/mời /.test(r.msg || '') ? T('toDoi', 45000) : T('toDoiNhanh', 8000);   // chưa vào tổ / còn mời → hỏi lại sau 8 giây
           const m = r.ok ? (r.msg || '') : 'lỗi: ' + (r.why || '?'); if (m && m !== tdMsg) { tdMsg = m; log(`${acc.user}: tổ đội — ${m}`); }
         }
         if (ptOn() && now() - ptAt >= T('ptGap', 10 * 60e3) && ctx.deadline - now() > 60e3) { ptAt = now(); set('phái / tiềm năng / kỹ năng'); await phatTrien(i, acc); set('đang chơi'); }   // lên cấp trong lúc chơi → cộng tiếp
@@ -239,7 +242,7 @@
           const xenSet = async (lyDo) => {
             const k = run.ipSw | 0; run.ipSw = k + 1; const P = proxyList()[0];
             if (k % 2 === 0 || !P) { const d = await setIp(null); if (stopped()) return false; run.ip = d.ip || ''; run.proxy = 'IP máy'; log(`🌐 ${lyDo}: IP máy${d.ip ? ' → ' + d.ip : ''}`); return true; }
-            { const r = await setIp(P); if (stopped()) return false; if (r.ok) { run.ip = r.ip; run.proxy = P.label; log(`🌐 ${lyDo}: proxy ${P.label} → IP ${r.ip}`); return true; } log(`❌ proxy ${P.label}: ${r.why || 'lỗi'}`); }
+            { const r = await setIp(P); if (stopped()) return false; if (r.ok) { run.ip = r.ip; run.proxy = P.label + (r.kieu && P.scheme === 'auto' ? ' ' + r.kieu : ''); log(`🌐 ${lyDo}: proxy ${P.label} → IP ${r.ip}`); return true; } log(`❌ proxy ${P.label}: ${r.why || 'lỗi'}`); }
             if (cfg.ipHet === 'that') { const d = await setIp(null); run.ip = d.ip || ''; run.proxy = 'IP máy'; log(`⚠ proxy lỗi → lượt này chạy bằng IP máy ${d.ip || ''}`); return true; }
             log('❌ proxy lỗi → dừng (Cài đặt › Đổi IP: chọn "chạy bằng IP thật" nếu muốn chạy tiếp)'); run.stopReq = true; return false;
           };

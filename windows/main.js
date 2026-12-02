@@ -63,11 +63,18 @@ function nextSlot() {
 
 // ---------- ô game ----------
 const relays = {};   // main = ô game · chk = nút Kiểm tra proxy (không cắt kết nối ô game)
+// [1.8.2] MỌI proxy SOCKS (có hay không user:pass) đi qua cổng nội bộ → ô game và bước kiểm IP cùng một đường, lỗi proxy thật ghi lại để báo rõ
 async function viaRelay(p, which = 'main') {
-  if (!p || !/^socks/.test(p.scheme || '') || !p.user) return p;
-  const px = { type: 'socks5', host: p.host, port: p.port, user: p.user, pass: p.pass }, key = JSON.stringify(px), R0 = relays[which];
-  if (!R0) relays[which] = { r: await RELAY.createRelay(px), key }; else if (key !== R0.key) { R0.r.set(px); R0.key = key; }
+  if (!p || !/^socks/.test(p.scheme || '')) return p;
+  const px = { type: 'socks5', host: p.host, port: p.port, user: p.user || '', pass: p.pass || '' }, key = JSON.stringify(px), R0 = relays[which];
+  if (!R0) { const R = { key, err: '' }; R.r = await RELAY.createRelay(px, { ok: () => { R.err = ''; }, fail: m => { R.err = m; } }); relays[which] = R; }
+  else if (key !== R0.key) { R0.r.set(px); R0.key = key; R0.err = ''; }
   return { scheme: 'socks5', host: '127.0.0.1', port: relays[which].r.port };
+}
+async function resolveKieu(p) {
+  if (!p || p.scheme !== 'auto') return { p };
+  const k = await RELAY.detect(p.host, p.port); if (!k) return { err: `không nối được proxy ${p.host}:${p.port}` };   // tự nhận SOCKS5 / HTTP
+  return { p: { ...p, scheme: k } };
 }
 async function applyProxy(ses, p, which) {
   const q = await viaRelay(p, which);
@@ -134,21 +141,24 @@ function get(url, ses, p) {
   });
 }
 async function checkIp(p, which) {
+  const z = await resolveKieu(p); if (z.err) return { ok: false, why: z.err }; p = z.p;
   const ses = session.fromPartition('vll-check');
   await applyProxy(ses, p, which);
+  const R = p && /^socks/.test(p.scheme || '') ? relays[which || 'main'] : null; if (R) R.err = '';
   let last = 'không rõ';
   for (const u of IP_URLS) {
     try {
       const r = await get(u, ses, p);
       if (r.code === 407) { last = 'proxy báo sai tên đăng nhập / mật khẩu (407)'; break; }
       if (r.code !== 200) { last = 'mã ' + r.code; continue; }
-      const m = r.body.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/); if (m) return { ok: true, ip: m[1] };
+      const m = r.body.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/); if (m) return { ok: true, ip: m[1], kieu: p ? (/^socks/.test(p.scheme) ? 'socks5' : 'http') : undefined };
       last = 'trả về lạ';
-    } catch (e) { last = e.message || String(e); }
+    } catch (e) { last = (R && R.err) || e.message || String(e); if (R && /user:pass/.test(R.err)) break; }
   }
   return { ok: false, why: (p ? '' : 'mạng thật: ') + last };
 }
 async function setProxyAll(p) {
+  const z = await resolveKieu(p); if (z.err) return { ok: false, why: z.err }; p = z.p;
   curProxy = p;
   for (const part of usedParts) { try { await applyProxy(session.fromPartition(part), p); } catch { } }
   return checkIp(p);

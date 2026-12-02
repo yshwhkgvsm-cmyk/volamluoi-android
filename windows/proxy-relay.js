@@ -60,8 +60,9 @@ function tunnel(px, dhost, dport) {
             if (!px.user) throw new Error('proxy đòi user:pass');
             const u = Buffer.from(px.user), p = Buffer.from(px.pass);
             s.write(Buffer.concat([Buffer.from([1, u.length]), u, Buffer.from([p.length]), p]));
-            const a = await r.read(2); if (a[1] !== 0) throw new Error('proxy từ chối user:pass');
-          } else if (m[1] !== 0) throw new Error('proxy không nhận cách xác thực nào');
+            const a = await r.read(2); if (a[1] !== 0) throw new Error('proxy từ chối user:pass (sai tên / mật khẩu)');
+          } else if (m[1] === 0xFF) throw new Error(px.user ? 'proxy không nhận user:pass (không có cách xác thực chung)' : 'proxy đòi user:pass — thêm :user:pass vào dòng proxy');
+          else if (m[1] !== 0) throw new Error('proxy không nhận cách xác thực nào');
           let addr;
           if (net.isIPv4(dhost)) addr = Buffer.from([1, ...dhost.split('.').map(Number)]);
           else if (net.isIPv6(dhost)) { const b = Buffer.alloc(17); b[0] = 4; const full = dhost.split('::'); const L = full[0] ? full[0].split(':') : [], R = full[1] ? full[1].split(':') : []; const parts = full.length > 1 ? [...L, ...Array(8 - L.length - R.length).fill('0'), ...R] : L; parts.forEach((x, i) => b.writeUInt16BE(parseInt(x || '0', 16), 1 + i * 2)); addr = b; }
@@ -141,4 +142,16 @@ function directTest(host, port) {
     s.once('connect', () => { clearTimeout(t); s.destroy(); res(Date.now() - t0); }); s.once('error', e => { clearTimeout(t); rej(new Error(e.code || e.message)); }); });
 }
 
-module.exports = { parseProxy, label, createRelay, tunnel, directTest };
+// [1.8.2] Tự nhận kiểu proxy (dòng không ghi http:// / socks5://): gửi lời chào SOCKS5, trả lời bắt đầu bằng byte 5 → 'socks5', còn lại → 'http'; không nối được → null
+function detect(host, port) {
+  return new Promise(res => {
+    const s = net.connect({ host, port }); let done = false, conn = false, t2 = null;
+    const end = v => { if (done) return; done = true; clearTimeout(t); clearTimeout(t2); try { s.destroy(); } catch {} res(v); };
+    const t = setTimeout(() => end(conn ? 'http' : null), 10000);
+    s.once('connect', () => { conn = true; s.write(Buffer.from([5, 2, 0, 2])); t2 = setTimeout(() => end('http'), 6000); });   // im lặng với lời chào SOCKS5 → HTTP
+    s.once('data', d => end(d[0] === 5 ? 'socks5' : 'http'));
+    s.once('error', () => end(conn ? 'http' : null)); s.once('close', () => end(conn ? 'http' : null));
+  });
+}
+
+module.exports = { parseProxy, label, createRelay, tunnel, directTest, detect };

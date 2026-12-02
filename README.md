@@ -54,7 +54,7 @@ Khóa ký `app/vll.jks` (mật khẩu `vllandroid`) cố định → bản build
 - Mỗi ô là một trình duyệt: 4 ô cần máy ~6 GB RAM, 8 ô cần ~8–12 GB. Thiếu RAM Android sẽ đóng ô (nhật ký ghi "ô game bị Android đóng").
 - Tắt tối ưu pin cho app. Tắt màn hình lâu một số máy vẫn hạn chế vẽ game — bật "Giữ màn hình sáng" nếu cần.
 - **Màn Đăng Ký và Tạo nhân vật được dò theo chữ trên nút** (chưa đối chiếu giao diện thật). Không thấy nút → lưu **bản Soi** → Nhật ký › *Gửi bản Soi* để chỉnh lại cho đúng.
-- Proxy: **HTTP / SOCKS5** (áp cho cả app). SOCKS5 có mật khẩu không hỗ trợ → dùng HTTP có mật khẩu.
+- Proxy: **HTTP / SOCKS5** (áp cho cả app). Mọi proxy SOCKS5 (có hoặc không user:pass) đi qua cổng nội bộ 127.0.0.1 của app, nút Kiểm tra đi cùng đường với ô game và báo rõ lỗi (sai user:pass, proxy đòi mật khẩu, proxy chết…). Kiểu *Tự nhận*: dòng không ghi `http://` / `socks5://` thì app tự thử SOCKS5, không phải thì HTTP.
 - OpenVPN đổi IP cho **cả máy**: các ô đang mở mất kết nối một lúc khi đổi → app chỉ đổi giữa 2 nhóm (mọi ô đã đóng).
 - Chưa có: Bảng tổng đầy đủ, lịch Boss HK / Dã Tẩu / Tháp như bản PC, Discord, bản vá `.vlp`, module `.vlm`.
 
@@ -63,3 +63,5 @@ Khóa ký `app/vll.jks` (mật khẩu `vllandroid`) cố định → bản build
 - `node tools/test/test-engine.js` — bộ xoay nhóm.
 - `python3 tools/test/test-ui.py` — bảng điều khiển trên khung điện thoại.
 - `node windows/test/test-win.js` — bản Windows (OpenVPN + main.js với Electron giả).
+- `python3 tools/test/test-game-v4.py` — Thiếu Lâm: tự cộng kỹ năng theo phái, tự chọn chiêu chính, tự tổ đội 8 acc.
+- `node windows/test/test-relay.js` · `sh tools/test/java-relay/run.sh` — cổng SOCKS5 nội bộ (Windows / Android) với proxy giả có / không mật khẩu, tự nhận kiểu proxy.

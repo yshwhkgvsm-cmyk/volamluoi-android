@@ -52,34 +52,53 @@ async function unlock(u) {
 async function wearBest() { if (!await openU('inv', () => vis($('#bBest')))) return false; $('#bBest').click(); await sleep(2500); await closeAll(); return true; }
 
 // ================= TỔ ĐỘI (tối đa 8, các acc cùng nhóm / cùng tab) =================
-let invIdx = 0;
+// [1.8.2] sửa: trưởng tổ cố định = ô đầu nhóm (bảng điều khiển gửi a.leader, chưa biết tên thì chờ, không tự nhận làm trưởng);
+// ô chưa biết đủ tên cả nhóm thì KHÔNG bấm Từ chối (trước đây từ chối nhầm lời mời của trưởng tổ khi tên trưởng tổ chưa kịp đọc);
+// mọi ô bỏ tick "Tự động từ chối tổ đội" (tick này làm game tự từ chối lời mời); trưởng tổ mời hết người còn thiếu trong 1 lượt.
+let tcDone = false;
+async function boTuChoi() {
+  if (tcDone) return '';
+  const cur = $('#xwPtTc'); if (cur && !cur.checked) { tcDone = true; return ''; }
+  if (!await openU('team', () => $('#xwPtTc'))) return '';
+  const tc = $('#xwPtTc'); let m = '';
+  if (tc && tc.checked) { tc.click(); await sleep(400); if (!tc.checked) m = 'bỏ tick "Tự động từ chối tổ đội"'; }
+  if (tc && !tc.checked) tcDone = true;
+  const x = $('#xwPt [data-b="x"]'); if (x && vis(x)) x.click(); else await closeAll();
+  return m;
+}
 async function toDoi(a) {
-  const PT = G('PT') || {}, me = S(), my = norm(me.name), team = (a.team || []).map(norm).filter(Boolean);
+  const me = S(), my = norm(me.name), team = (a.team || []).map(norm).filter(Boolean), lead = norm(a.leader);
   if (!me.name) return { ok: false, why: 'chưa đọc được tên nhân vật' };
-  if (team.length < 2) return { ok: true, skip: 'nhóm chỉ có 1 nhân vật' };
-  // 1) lời mời đang chờ: chỉ đồng ý người cùng nhóm, còn lại từ chối
+  const notes = []; try { const m = await boTuChoi(); if (m) notes.push(m); } catch {}
+  const PT = () => G('PT') || {}, inP = () => !!PT().pid, out = (o) => ({ ...o, inParty: inP(), n: (PT().mem || []).length, msg: [o.msg, ...notes].filter(Boolean).join(' · ') || undefined });
+  // 1) lời mời đang chờ: đồng ý trưởng tổ / người cùng nhóm; chỉ từ chối khi đã biết đủ tên cả nhóm (a.full)
+  const quyet = t => { t = norm(t); if (inP()) return 'n'; if ((lead && lead !== my && t.includes(lead)) || team.some(n => n !== my && t.includes(n))) return 'y'; return a.full && team.length >= 2 ? 'n' : ''; };
   const box = $('#ptInv');
-  if (box && vis(box)) { const t = norm(box.textContent), ok = team.some(n => n !== my && t.includes(n)) && !PT.pid; const b = ok ? $('#ptY') : $('#ptN'); if (b) b.click(); await sleep(1500); return { ok: true, msg: 'lời mời tổ đội → ' + (ok ? 'đồng ý' : 'từ chối') }; }
+  if (box && vis(box)) { const q = quyet(box.textContent); if (q) { const b = q === 'y' ? $('#ptY') : $('#ptN'); if (b) b.click(); await sleep(1500); return out({ ok: true, msg: 'lời mời tổ đội → ' + (q === 'y' ? 'đồng ý' : 'từ chối') }); } return out({ ok: true, skip: 'có lời mời nhưng chưa biết đủ tên nhóm — chờ' }); }
   let mw = $('#xwPtMoi');
   if (!mw && $('#vnMoiIc') && vis($('#vnMoiIc'))) { $('#vnMoiIc').click(); mw = await waitFor(() => $('#xwPtMoi'), 3000); }
-  if (mw) { const t = norm((mw.querySelector('.xm') || mw).textContent), ok = team.some(n => n !== my && t.includes(n)) && !PT.pid; const b = mw.querySelector(`[data-b="${ok ? 'y' : 'n'}"]`); if (b) { b.click(); await sleep(1500); return { ok: true, msg: 'lời mời tổ đội → ' + (ok ? 'đồng ý' : 'từ chối') }; } }
-  const mem = new Set((PT.mem || []).map(m => norm(m.name)));
-  const inParty = !!PT.pid, realLead = !!(PT.me && PT.me.leader);
-  if (inParty ? !realLead : norm(a.leader) !== my) return { ok: true, skip: inParty ? `đã trong tổ (${mem.size} người)` : 'chờ trưởng nhóm mời' };
-  // 2) trưởng nhóm mời người còn thiếu (1 người / lượt)
+  if (mw) { const q = quyet((mw.querySelector('.xm') || mw).textContent); const b = q && mw.querySelector(`[data-b="${q}"]`); if (b) { b.click(); await sleep(1500); return out({ ok: true, msg: 'lời mời tổ đội → ' + (q === 'y' ? 'đồng ý' : 'từ chối') }); } if (!q) { const x = mw.querySelector('.xwx, [data-b="x"]'); if (x) x.click(); } }
+  if (team.length < 2) return out({ ok: true, skip: 'nhóm chỉ có 1 nhân vật' });
+  const P = PT(), mem = new Set((P.mem || []).map(m => norm(m.name)));
+  const realLead = !!(P.me && P.me.leader);
+  if (inP() ? !realLead : (!lead || lead !== my)) return out({ ok: true, skip: inP() ? `đã trong tổ (${mem.size} người)` : lead ? `chờ trưởng tổ ${a.leader} mời` : 'chờ biết tên trưởng tổ' });
+  // 2) trưởng tổ mời hết người còn thiếu (tối đa 8 người / tổ)
   const miss = (a.team || []).filter(n => norm(n) !== my && !mem.has(norm(n)));
-  if (!miss.length) return { ok: true, skip: `tổ đủ ${mem.size} người` };
-  if ((PT.mem || []).length >= 8 || PT.closed) return { ok: true, skip: 'tổ đã đầy / đóng' };
+  if (!miss.length) return out({ ok: true, skip: `tổ đủ ${mem.size} người` });
+  if ((P.mem || []).length >= 8 || P.closed) return out({ ok: true, skip: 'tổ đã đầy / đóng' });
   if (modalOpen()) await closeAll();
-  const who = miss[invIdx++ % miss.length];
-  if (!await openU('team', () => $('#xwPtQ'))) return { ok: false, why: 'không mở được bảng Tổ đội' };
+  if (!await openU('team', () => $('#xwPtQ'))) return out({ ok: false, why: 'không mở được bảng Tổ đội' });
   const tc = $('#xwPtTc'); if (tc && tc.checked) { tc.click(); await sleep(300); }
-  const inp = $('#xwPtQ'), moi = $('#xwPt [data-b="moi"]') || $('[data-b="moi"]');
-  if (!inp || !moi) { await closeAll(); return { ok: false, why: 'bảng Tổ đội không có ô mời' }; }
-  setVal(inp, who); await sleep(500);
-  let msg; if (!moi.disabled) { moi.click(); msg = `mời ${who} vào tổ`; await sleep(1200); } else msg = `chưa mời được ${who} (nút Mời khóa)`;
-  const x = $('#xwPt [data-b="x"]'); if (x) x.click(); else await closeAll();
-  return { ok: true, msg };
+  const moiDuoc = [], khoa = [];
+  for (const who of miss.slice(0, Math.max(0, 8 - Math.max(1, mem.size)))) {
+    const inp = $('#xwPtQ'), moi = $('#xwPt [data-b="moi"]') || $('[data-b="moi"]');
+    if (!inp || !moi) { if (!moiDuoc.length) { await closeAll(); return out({ ok: false, why: 'bảng Tổ đội không có ô mời' }); } break; }
+    setVal(inp, who); await sleep(400);
+    if (moi.disabled) { khoa.push(who); continue; }
+    moi.click(); moiDuoc.push(who); await sleep(900);
+  }
+  const x = $('#xwPt [data-b="x"]'); if (x && vis(x)) x.click(); else await closeAll();
+  return out({ ok: true, msg: (moiDuoc.length ? `mời ${moiDuoc.join(', ')} vào tổ` : '') + (khoa.length ? `${moiDuoc.length ? ' · ' : ''}chưa mời được ${khoa.join(', ')} (nút Mời khóa)` : '') });
 }
 
 // ================= THƯ: nhận hết + mặc đồ tốt nhất =================
@@ -254,7 +273,7 @@ async function giangSinh(a) {
   return { ok: true, msg: parts.length ? parts.join(', ') : 'không có gì để đổi hôm nay' };
 }
 
-const CMDS = { toDoi: async a => ({ ...(await toDoi(a)), ten: S().name || '' }), nhanThu, guiChinh, giangSinh };
+const CMDS = { toDoi: async a => ({ ...(await toDoi(a)), ten: S().name || '' }), tenNv: async () => ({ ok: !!S().name, ten: S().name || '' }), nhanThu, guiChinh, giangSinh };
 ipcRenderer.on('vll:cmd', async (_e, rid, cmd, arg) => {
   if (!CMDS[cmd]) return;
   let r; try { r = await CMDS[cmd](arg || {}); } catch (e) { r = { ok: false, why: String(e && e.message || e).slice(0, 160) }; try { await closeAll(); } catch {} }

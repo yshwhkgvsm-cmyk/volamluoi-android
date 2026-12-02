@@ -187,9 +187,7 @@
     if (!editing('tTn')) { $('#tTn').innerHTML = '<tr><th>Từ cấp</th><th>Đến</th><th>Sức</th><th>Thân</th><th>Sinh</th><th>Nội</th><th></th></tr>' + (c.tnRows || []).map((r, k) => `<tr data-k="${k}">${['tu', 'den', 'suc', 'than', 'sinh', 'noi'].map(f => `<td><input type="number" min="0" max="999" data-f="${f}" value="${r[f] | 0}"></td>`).join('')}<td><button data-del="${k}">✕</button></td></tr>`).join('');
       for (const b of $$('#tTn [data-del]')) b.onclick = () => { const rows = (eng.state().cfg.tnRows || []).filter((_, k) => k !== +b.dataset.del); eng.setCfg({ tnRows: rows }); render(true); }; }
     knRenderSel(c);
-    if (!editing('tKn')) { const L = knGet(c); $('#tKn').innerHTML = L.length ? '<tr><th>#</th><th>Tên kỹ năng</th><th>Tối đa cấp</th><th></th></tr>' + L.map((x, k) => `<tr data-k="${k}"><td>${k + 1}</td><td><input class="t" data-f="ten" value="${E(x.ten)}"></td><td><input type="number" min="0" max="99" data-f="max" value="${x.max | 0}"></td><td><button data-up="${k}">↑</button> <button data-del="${k}">✕</button></td></tr>`).join('') : '<tr><td class="mu">Chưa có kỹ năng nào.</td></tr>';
-      for (const b of $$('#tKn [data-del]')) b.onclick = () => { knSet(knGet(eng.state().cfg).filter((_, k) => k !== +b.dataset.del)); render(true); };
-      for (const b of $$('#tKn [data-up]')) b.onclick = () => { const L2 = [...knGet(eng.state().cfg)], k = +b.dataset.up; if (k > 0) { [L2[k - 1], L2[k]] = [L2[k], L2[k - 1]]; knSet(L2); render(true); } }; }
+    if (!editing('tKn')) knRenderTable(c); else knRenderPick(c);
     const sl = S.slots.map((x, i) => x && x.phase === 'ingame' ? `<option value="${i}">ô ${i + 1}: ${E(x.user)}</option>` : '').join('');
     if (!editing('knSlot')) $('#knSlot').innerHTML = sl || '<option value="">(chưa có ô nào trong game)</option>';
   }
@@ -208,15 +206,48 @@
   $('#knDuongDel').onclick = async () => { const kp = JSON.parse(JSON.stringify(eng.state().cfg.knPhai || {})); const v = kp[knSel.fac]; if (!v || !v.duong) return; if (!await hoi(`Xóa đường "${v.duong}"?`)) return; delete (v.routes || {})[v.duong]; v.duong = Object.keys(v.routes || {})[0] || ''; if (!v.duong) delete kp[knSel.fac]; eng.setCfg({ knPhai: kp }); render(true); };
   const readTable = (id, fields) => $$(`#${id} tr[data-k]`).map(tr => { const o = {}; for (const f of fields) { const el = tr.querySelector(`[data-f="${f}"]`); o[f] = f === 'ten' ? el.value.trim() : Math.max(0, +el.value | 0); } return o; });
   $('#tTn').onchange = () => { eng.setCfg({ tnRows: readTable('tTn', ['tu', 'den', 'suc', 'than', 'sinh', 'noi']) }); };
-  $('#tKn').onchange = () => { knSet(readTable('tKn', ['ten', 'max']).filter(x => x.ten)); };
+  // [1.8.2] bảng chiêu như Doanh Trại / Mộ Binh: chọn chiêu theo thứ tự 1-2-3…, mỗi chiêu "Luôn max" hoặc "Tới cấp N", ↑ ↓ ✕, Xóa hết để cài lại
+  const knDsOf = c => { const D = c.knDs || {}; if (knSel.fac) return D[knSel.fac] || []; const seen = new Set(), out = []; for (const L of Object.values(D)) for (const x of L || []) if (!seen.has(x.ten)) { seen.add(x.ten); out.push(x); } return out; };
+  function knRenderPick(c) {
+    const L = knGet(c), ds = knDsOf(c);
+    const have = new Set(L.map(x => x.ten)), rest = ds.filter(x => !have.has(x.ten));
+    if (!editing('knPick')) $('#knPick').innerHTML = `<option value="">＋ Chọn chiêu ${L.length + 1}…${ds.length ? '' : ' (bấm Quét kỹ năng trước)'}</option>` + rest.map(x => `<option value="${E(x.ten)}">${x.lv ? 'Lv' + x.lv + ' · ' : ''}${E(x.ten)}${x.danh === true ? ' (đánh)' : x.danh === false ? ' (hỗ trợ)' : ''}</option>`).join('')
+      + (rest.length > 1 ? `<option value="*">＋ Thêm tất cả ${rest.length} chiêu còn lại</option>` : '');
+  }
+  function knRenderTable(c) {
+    const L = knGet(c), ds = knDsOf(c), info = new Map(ds.map(x => [x.ten, x]));
+    const tag = x => { const i = info.get(x.ten); return i ? `<span class="mu">${i.lv ? 'Lv' + i.lv : ''}${i.danh === true ? ' · đánh' : i.danh === false ? ' · hỗ trợ' : ''}</span>` : ''; };
+    $('#tKn').innerHTML = L.length ? '<tr><th>#</th><th>Chiêu</th><th>Tăng</th><th></th></tr>' + L.map((x, k) => { const mx = (x.max | 0) > 0;
+      return `<tr data-k="${k}"><td><b>${k + 1}</b></td><td><input class="t" data-f="ten" value="${E(x.ten)}"> ${tag(x)}</td>`
+        + `<td><select data-f="mode"><option value="max" ${mx ? '' : 'selected'}>Luôn max</option><option value="cap" ${mx ? 'selected' : ''}>Tới cấp</option></select>${mx ? ` <input type="number" min="1" max="99" data-f="max" value="${x.max | 0}">` : ''}</td>`
+        + `<td style="white-space:nowrap"><button data-up="${k}" ${k ? '' : 'disabled'}>↑</button> <button data-dn="${k}" ${k < L.length - 1 ? '' : 'disabled'}>↓</button> <button data-del="${k}">✕</button></td></tr>`; }).join('')
+      : '<tr><td class="mu">Chưa chọn chiêu nào — app tự cộng theo phái (chiêu đánh cột cao nhất). Muốn tự sắp: Quét kỹ năng rồi chọn chiêu ở ô ＋ Chọn chiêu.</td></tr>';
+    knRenderPick(c);
+    const lai = () => { const a = document.activeElement; if (a && a.closest && a.closest('#tKn')) a.blur(); render(true); };   // nút trong bảng còn giữ focus → bỏ focus rồi vẽ lại
+    const mv = (k, d) => { const L2 = [...knGet(eng.state().cfg)], j = k + d; if (j < 0 || j >= L2.length) return; [L2[k], L2[j]] = [L2[j], L2[k]]; knSet(L2); lai(); };
+    for (const b of $$('#tKn [data-del]')) b.onclick = () => { knSet(knGet(eng.state().cfg).filter((_, k) => k !== +b.dataset.del)); lai(); };
+    for (const b of $$('#tKn [data-up]')) b.onclick = () => mv(+b.dataset.up, -1);
+    for (const b of $$('#tKn [data-dn]')) b.onclick = () => mv(+b.dataset.dn, 1);
+  }
+  $('#tKn').onchange = e => {
+    const L = $$('#tKn tr[data-k]').map(tr => { const ten = tr.querySelector('[data-f="ten"]').value.trim(), mode = tr.querySelector('[data-f="mode"]').value, n = tr.querySelector('[data-f="max"]');
+      return { ten, max: mode === 'max' ? 0 : Math.max(1, Math.min(99, n ? +n.value | 0 : 0) || 20) }; }).filter(x => x.ten);
+    knSet(L); if (e.target.dataset.f === 'mode') { e.target.blur(); render(true); }   // hiện / ẩn ô số cấp
+  };
+  $('#knPick').onchange = e => { const v = e.target.value; e.target.value = ''; if (!v) return; const c = eng.state().cfg, L = knGet(c), have = new Set(L.map(x => x.ten));
+    const add = v === '*' ? knDsOf(c).filter(x => !have.has(x.ten)).map(x => ({ ten: x.ten, max: 0 })) : have.has(v) ? [] : [{ ten: v, max: 0 }];
+    knSet([...L, ...add]); render(true); };
+  $('#knXoa').onclick = async () => { if (!knGet(eng.state().cfg).length) return; if (!await hoi(`Xóa hết chiêu${knSel.fac ? ' của phái / đường đang chọn' : ' danh sách Chung'} để chọn lại từ đầu?`)) return; knSet([]); render(true); };
   $('#tnAdd').onclick = () => { const rows = [...(eng.state().cfg.tnRows || [])], last = rows[rows.length - 1]; rows.push(last ? { ...last, tu: (last.den | 0) + 1, den: (last.den | 0) + 50 } : { tu: 1, den: 200, suc: 0, than: 0, sinh: 2, noi: 3 }); eng.setCfg({ tnRows: rows }); render(true); };
   for (const b of $$('#tnPre button')) b.onclick = () => { const [suc, than, sinh, noi] = b.dataset.p.split(',').map(Number); const rows = (eng.state().cfg.tnRows || []).length ? eng.state().cfg.tnRows.map(r => ({ ...r, suc, than, sinh, noi })) : [{ tu: 1, den: 200, suc, than, sinh, noi }]; eng.setCfg({ tnRows: rows, tnOn: true }); render(true); };
-  $('#knAdd').onclick = () => { knSet([...knGet(eng.state().cfg), { ten: '', max: 20 }]); render(true); setTimeout(() => { const ins = $$('#tKn input.t'); if (ins.length) ins[ins.length - 1].focus(); }, 50); };
+  $('#knAdd').onclick = () => { knSet([...knGet(eng.state().cfg), { ten: '', max: 0 }]); render(true); setTimeout(() => { const ins = $$('#tKn input.t'); if (ins.length) ins[ins.length - 1].focus(); }, 50); };
   $('#knQuet').onclick = async e => { const i = $('#knSlot').value; if (i === '') return toast('Chưa có ô nào trong game — bấm ▶ Chạy trước'); e.target.disabled = true; $('#knMsg').textContent = 'đang quét…';
     const r = await eng.quetKn(+i); e.target.disabled = false;
     if (!r.ok) { $('#knMsg').innerHTML = `<span class="bad">${E(r.why)}</span>`; return; }
-    const old = knGet(eng.state().cfg), have = new Set(old.map(x => x.ten)); const add = r.list.filter(x => !have.has(x.ten)).map(x => ({ ten: x.ten, max: 20 }));
-    knSet([...old, ...add]); $('#knMsg').textContent = `quét được ${r.list.length} kỹ năng (thêm ${add.length})${r.free != null ? ` · còn ${r.free} điểm` : ''} — sắp xếp lại thứ tự bằng ↑${r.fac && !knSel.fac ? ' · muốn lưu riêng cho phái này: chọn Phái rồi quét lại' : ''}`; render(true); };
+    // [1.8.2] quét chỉ nạp danh sách để chọn (không tự đổ hết vào bảng) — chọn chiêu theo thứ tự ở ô ＋ Chọn chiêu
+    const fac = r.fac || knSel.fac || '_', D = JSON.parse(JSON.stringify(eng.state().cfg.knDs || {})); D[fac] = r.list.map(x => ({ ten: x.ten, lv: x.lv | 0, danh: x.danh }));
+    if (r.fac && !knSel.fac && $(`#knFac option[value="${r.fac}"]`)) knSel.fac = r.fac;   // tự chuyển sang phái của ô vừa quét
+    eng.setCfg({ knDs: D }); $('#knMsg').textContent = `quét được ${r.list.length} chiêu${r.free != null ? ` · còn ${r.free} điểm` : ''} — chọn chiêu 1, 2, 3… ở ô ＋ Chọn chiêu`; render(true); };
   bind('#cPhaiOn', 'phaiOn'); bind('#cTnOn', 'tnOn'); bind('#cKnOn', 'knOn');
   function renderCfg(S) {
     const c = S.cfg; renderPt(S); renderIp(S); renderK(S);

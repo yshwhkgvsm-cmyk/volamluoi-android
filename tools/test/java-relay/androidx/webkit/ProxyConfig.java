@@ -1,0 +1,1 @@
+package androidx.webkit; public class ProxyConfig { public String rule; public static class Builder { String r; public Builder addProxyRule(String s){r=s;return this;} public ProxyConfig build(){ProxyConfig c=new ProxyConfig();c.rule=r;return c;} } }
